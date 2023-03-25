@@ -1,0 +1,16 @@
+name: cinesphere-dev
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: cinesphere
+      POSTGRES_PASSWORD: cinesphere
+      POSTGRES_DB: cinesphere
+    ports:
+      - "127.0.0.1:5434:5432"
+    volumes:
+      - dbdata:/var/lib/postgresql/data
+
+volumes:
+  dbdata:
