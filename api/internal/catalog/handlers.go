@@ -1,0 +1,126 @@
+package catalog
+
+import (
+	"errors"
+	"net/http"
+	"strconv"
+	"strings"
+
+	"github.com/prasanth-surya/Cinesphere/api/internal/httpx"
+	"github.com/prasanth-surya/Cinesphere/api/internal/tmdb"
+)
+
+func (s *Service) Routes(mux *http.ServeMux) {
+	mux.HandleFunc("GET /api/catalog/genres", s.handleGenres)
+	mux.HandleFunc("GET /api/catalog/languages", s.handleLanguages)
+	mux.HandleFunc("GET /api/catalog/{kind}", s.handleBrowse)
+	mux.HandleFunc("GET /api/catalog/{kind}/search", s.handleSearch)
+	mux.HandleFunc("GET /api/catalog/{kind}/{id}", s.handleTitle)
+}
+
+func (s *Service) handleGenres(w http.ResponseWriter, r *http.Request) {
+	out := map[string][]tmdb.Genre{}
+	for _, kind := range Kinds {
+		g, err := s.Genres(r.Context(), kind)
+		if err != nil {
+			upstream(w, err)
+			return
+		}
+		out[kind] = g
+	}
+	httpx.JSON(w, http.StatusOK, out)
+}
+
+func (s *Service) handleLanguages(w http.ResponseWriter, r *http.Request) {
+	langs, err := s.Languages(r.Context())
+	if err != nil {
+		upstream(w, err)
+		return
+	}
+	httpx.JSON(w, http.StatusOK, langs)
+}
+
+func (s *Service) handleBrowse(w http.ResponseWriter, r *http.Request) {
+	kind := r.PathValue("kind")
+	if !ValidKind(kind) {
+		httpx.Error(w, http.StatusNotFound, "unknown kind")
+		return
+	}
+	q := r.URL.Query()
+	p := tmdb.DiscoverParams{
+		Language: q.Get("language"),
+		SortBy:   q.Get("sort"),
+		Year:     atoi(q.Get("year")),
+		Page:     atoi(q.Get("page")),
+	}
+	for _, g := range strings.Split(q.Get("genres"), ",") {
+		if n := atoi(g); n > 0 {
+			p.Genres = append(p.Genres, n)
+		}
+	}
+	switch p.SortBy {
+	case "", "popular":
+		p.SortBy = "popularity.desc"
+	case "rating":
+		p.SortBy = "vote_average.desc"
+	case "newest":
+		p.SortBy = "primary_release_date.desc"
+	default:
+		httpx.Error(w, http.StatusBadRequest, "sort must be popular, rating or newest")
+		return
+	}
+	page, err := s.Browse(r.Context(), kind, p)
+	if err != nil {
+		upstream(w, err)
+		return
+	}
+	httpx.JSON(w, http.StatusOK, page)
+}
+
+func (s *Service) handleSearch(w http.ResponseWriter, r *http.Request) {
+	kind := r.PathValue("kind")
+	if !ValidKind(kind) {
+		httpx.Error(w, http.StatusNotFound, "unknown kind")
+		return
+	}
+	query := strings.TrimSpace(r.URL.Query().Get("q"))
+	if query == "" {
+		httpx.Error(w, http.StatusBadRequest, "q is required")
+		return
+	}
+	page, err := s.Search(r.Context(), kind, query, atoi(r.URL.Query().Get("page")))
+	if err != nil {
+		upstream(w, err)
+		return
+	}
+	httpx.JSON(w, http.StatusOK, page)
+}
+
+func (s *Service) handleTitle(w http.ResponseWriter, r *http.Request) {
+	kind := r.PathValue("kind")
+	id := atoi(r.PathValue("id"))
+	if !ValidKind(kind) || id <= 0 {
+		httpx.Error(w, http.StatusNotFound, "not found")
+		return
+	}
+	t, err := s.Title(r.Context(), kind, id)
+	if err != nil {
+		upstream(w, err)
+		return
+	}
+	httpx.JSON(w, http.StatusOK, t)
+}
+
+func upstream(w http.ResponseWriter, err error) {
+	var e *tmdb.Error
+	if errors.As(err, &e) && e.Status == http.StatusNotFound {
+		httpx.Error(w, http.StatusNotFound, "not found")
+		return
+	}
+	httpx.Error(w, http.StatusBadGateway, "the movie database did not answer")
+}
+
+func atoi(s string) int {
+	n, _ := strconv.Atoi(s)
+	return n
+}
