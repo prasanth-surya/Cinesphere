@@ -1,0 +1,299 @@
+// Package suggest answers "what should I watch tonight": three quick
+// questions, the profile from onboarding, and a few picks from TMDB.
+package suggest
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"math/rand"
+	"net/http"
+	"sort"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/prasanth-surya/Cinesphere/api/internal/auth"
+	"github.com/prasanth-surya/Cinesphere/api/internal/catalog"
+	"github.com/prasanth-surya/Cinesphere/api/internal/httpx"
+	"github.com/prasanth-surya/Cinesphere/api/internal/profile"
+	"github.com/prasanth-surya/Cinesphere/api/internal/tmdb"
+)
+
+// TMDB genre ids that fit each mood. Movies and tv share most ids; where
+// tv differs (action/adventure, sci-fi/fantasy) the tv id is listed too.
+var moodGenres = map[string][]int{
+	"light":      {35, 16, 10751, 10402},
+	"thrilling":  {53, 28, 80, 9648, 10759},
+	"emotional":  {18, 10749},
+	"thoughtful": {18, 36, 99, 878, 10765},
+	"scary":      {27, 53, 9648},
+	"romantic":   {10749, 35},
+	"funny":      {35, 16},
+}
+
+type Answers struct {
+	Mood     string `json:"mood"`
+	Time     string `json:"time"`     // 30m, 1h, 2h, binge
+	Company  string `json:"company"`  // alone, partner, family, friends
+	Language string `json:"language"` // optional override, iso 639-1
+}
+
+type Pick struct {
+	tmdb.Title
+	Why string `json:"why"`
+}
+
+type Suggestion struct {
+	ID      int64     `json:"id"`
+	AskedAt time.Time `json:"asked_at"`
+	Answers Answers   `json:"answers"`
+	Picks   []Pick    `json:"picks"`
+}
+
+type Service struct {
+	db      *pgxpool.Pool
+	auth    *auth.Service
+	catalog *catalog.Service
+	profile *profile.Service
+	rand    *rand.Rand
+}
+
+func New(db *pgxpool.Pool, a *auth.Service, c *catalog.Service, p *profile.Service) *Service {
+	return &Service{db: db, auth: a, catalog: c, profile: p, rand: rand.New(rand.NewSource(time.Now().UnixNano()))}
+}
+
+var ErrBadAnswers = errors.New("mood and time are required")
+
+func (s *Service) Suggest(ctx context.Context, userID int64, a Answers) (Suggestion, error) {
+	if _, ok := moodGenres[a.Mood]; !ok || !containsString(profile.TimeOptions, a.Time) {
+		return Suggestion{}, ErrBadAnswers
+	}
+	prof, err := s.profile.Get(ctx, userID)
+	if err != nil {
+		return Suggestion{}, err
+	}
+
+	// Short evenings get movies; a binge wants a series. In between, both.
+	kinds := []string{"movie", "tv"}
+	switch a.Time {
+	case "30m", "2h":
+		kinds = []string{"movie"}
+	case "binge":
+		kinds = []string{"tv"}
+	}
+	if len(prof.Kinds) == 1 {
+		kinds = prof.Kinds
+	}
+	languages := prof.Languages
+	if a.Language != "" {
+		languages = []string{a.Language}
+	}
+	if len(languages) == 0 {
+		languages = []string{""}
+	}
+
+	seen := map[string]bool{}
+	candidates := []scored{}
+	for _, kind := range kinds {
+		for _, lang := range languages {
+			page, err := s.catalog.Browse(ctx, kind, tmdb.DiscoverParams{
+				Genres:   pickGenres(moodGenres[a.Mood], kind),
+				Language: lang,
+				SortBy:   "popularity.desc",
+				Page:     1 + s.rand.Intn(3),
+			})
+			if err != nil {
+				return Suggestion{}, err
+			}
+			for _, t := range page.Results {
+				key := t.Kind + ":" + itoa(t.ID)
+				if seen[key] {
+					continue
+				}
+				seen[key] = true
+				candidates = append(candidates, scored{t, score(t, prof, a)})
+			}
+		}
+	}
+	candidates = s.dropSeen(ctx, userID, candidates)
+	sort.SliceStable(candidates, func(i, j int) bool { return candidates[i].score > candidates[j].score })
+
+	picks := []Pick{}
+	for i := 0; i < len(candidates) && i < 3; i++ {
+		picks = append(picks, Pick{Title: candidates[i].Title, Why: why(candidates[i].Title, prof, a)})
+	}
+
+	answers, _ := json.Marshal(a)
+	picksJSON, _ := json.Marshal(picks)
+	var out Suggestion
+	err = s.db.QueryRow(ctx,
+		`insert into suggestions (user_id, answers, picks) values ($1, $2, $3) returning id, asked_at`,
+		userID, answers, picksJSON).Scan(&out.ID, &out.AskedAt)
+	out.Answers, out.Picks = a, picks
+	return out, err
+}
+
+func (s *Service) History(ctx context.Context, userID int64) ([]Suggestion, error) {
+	rows, err := s.db.Query(ctx,
+		`select id, asked_at, answers, picks from suggestions where user_id = $1 order by asked_at desc limit 20`, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []Suggestion{}
+	for rows.Next() {
+		var sg Suggestion
+		var answers, picks []byte
+		if err := rows.Scan(&sg.ID, &sg.AskedAt, &answers, &picks); err != nil {
+			return nil, err
+		}
+		json.Unmarshal(answers, &sg.Answers)
+		json.Unmarshal(picks, &sg.Picks)
+		if sg.Picks == nil {
+			sg.Picks = []Pick{}
+		}
+		out = append(out, sg)
+	}
+	return out, rows.Err()
+}
+
+type scored struct {
+	tmdb.Title
+	score float64
+}
+
+// Anything already watched or rated stays out of the picks.
+func (s *Service) dropSeen(ctx context.Context, userID int64, in []scored) []scored {
+	rows, err := s.db.Query(ctx,
+		`select kind, tmdb_id from watchlist where user_id = $1 and watched_at is not null
+		 union select kind, tmdb_id from ratings where user_id = $1`, userID)
+	if err != nil {
+		return in
+	}
+	defer rows.Close()
+	skip := map[string]bool{}
+	for rows.Next() {
+		var kind string
+		var id int
+		if rows.Scan(&kind, &id) == nil {
+			skip[kind+":"+itoa(id)] = true
+		}
+	}
+	out := in[:0]
+	for _, c := range in {
+		if !skip[c.Kind+":"+itoa(c.ID)] {
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
+func score(t tmdb.Title, prof profile.Profile, a Answers) float64 {
+	s := t.VoteAverage
+	for _, g := range t.GenreIDs {
+		if containsInt(prof.Genres, g) {
+			s += 1.5
+		}
+		if containsInt(moodGenres[a.Mood], g) {
+			s += 1
+		}
+	}
+	if containsString(prof.Languages, t.OriginalLanguage) {
+		s += 1
+	}
+	if t.VoteCount < 200 {
+		s -= 1
+	}
+	return s
+}
+
+func why(t tmdb.Title, prof profile.Profile, a Answers) string {
+	for _, g := range t.GenreIDs {
+		if containsInt(prof.Genres, g) {
+			return "one of your genres, and it suits a " + a.Mood + " mood"
+		}
+	}
+	if containsString(prof.Languages, t.OriginalLanguage) {
+		return "in a language you picked, with a " + a.Mood + " feel"
+	}
+	return "well liked and " + a.Mood
+}
+
+// tv uses a few different genre ids; keep the ones that exist for the kind.
+func pickGenres(ids []int, kind string) []int {
+	tvOnly := map[int]bool{10759: true, 10765: true}
+	movieOnly := map[int]bool{28: true, 878: true, 12: true}
+	out := []int{}
+	for _, id := range ids {
+		if kind == "tv" && movieOnly[id] || kind == "movie" && tvOnly[id] {
+			continue
+		}
+		out = append(out, id)
+	}
+	return out
+}
+
+func containsInt(xs []int, x int) bool {
+	for _, y := range xs {
+		if y == x {
+			return true
+		}
+	}
+	return false
+}
+
+func containsString(xs []string, x string) bool {
+	for _, y := range xs {
+		if y == x {
+			return true
+		}
+	}
+	return false
+}
+
+func itoa(n int) string {
+	b, _ := json.Marshal(n)
+	return string(b)
+}
+
+func (s *Service) Routes(mux *http.ServeMux) {
+	mux.HandleFunc("POST /api/suggest", s.auth.Require(s.handleSuggest))
+	mux.HandleFunc("GET /api/suggest", s.auth.Require(s.handleHistory))
+	mux.HandleFunc("GET /api/suggest/questions", s.handleQuestions)
+}
+
+func (s *Service) handleSuggest(w http.ResponseWriter, r *http.Request) {
+	var a Answers
+	if err := httpx.Decode(r, &a); err != nil {
+		httpx.Error(w, http.StatusBadRequest, ErrBadAnswers.Error())
+		return
+	}
+	out, err := s.Suggest(r.Context(), auth.UserFrom(r.Context()).ID, a)
+	if errors.Is(err, ErrBadAnswers) {
+		httpx.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if err != nil {
+		httpx.Error(w, http.StatusBadGateway, "could not find anything right now")
+		return
+	}
+	httpx.JSON(w, http.StatusOK, out)
+}
+
+func (s *Service) handleHistory(w http.ResponseWriter, r *http.Request) {
+	out, err := s.History(r.Context(), auth.UserFrom(r.Context()).ID)
+	if err != nil {
+		httpx.Error(w, http.StatusInternalServerError, "could not read past suggestions")
+		return
+	}
+	httpx.JSON(w, http.StatusOK, out)
+}
+
+func (s *Service) handleQuestions(w http.ResponseWriter, r *http.Request) {
+	httpx.JSON(w, http.StatusOK, map[string]any{
+		"moods":   profile.Moods,
+		"time":    profile.TimeOptions,
+		"company": []string{"alone", "partner", "family", "friends"},
+	})
+}

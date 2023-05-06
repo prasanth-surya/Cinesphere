@@ -1,0 +1,118 @@
+package suggest_test
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/cookiejar"
+	"net/http/httptest"
+	"os"
+	"strings"
+	"testing"
+
+	"github.com/prasanth-surya/Cinesphere/api/internal/auth"
+	"github.com/prasanth-surya/Cinesphere/api/internal/catalog"
+	"github.com/prasanth-surya/Cinesphere/api/internal/db"
+	"github.com/prasanth-surya/Cinesphere/api/internal/library"
+	"github.com/prasanth-surya/Cinesphere/api/internal/profile"
+	"github.com/prasanth-surya/Cinesphere/api/internal/suggest"
+	"github.com/prasanth-surya/Cinesphere/api/internal/tmdb"
+)
+
+func setup(t *testing.T) (*httptest.Server, *http.Client, *[]string) {
+	t.Helper()
+	url := os.Getenv("TEST_DATABASE_URL")
+	if url == "" {
+		t.Skip("TEST_DATABASE_URL not set")
+	}
+	ctx := context.Background()
+	pool, err := db.Connect(ctx, url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Migrate(ctx, pool); err != nil {
+		t.Fatal(err)
+	}
+	pool.Exec(ctx, `delete from users where email = 's@example.com'`)
+	asked := []string{}
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		asked = append(asked, r.URL.Path+"?"+r.URL.Query().Get("with_original_language"))
+		switch r.URL.Path {
+		case "/discover/movie":
+			w.Write([]byte(`{"page":1,"total_pages":1,"total_results":3,"results":[
+			  {"id":1,"title":"Seen","original_language":"te","genre_ids":[35],"vote_average":8,"vote_count":500},
+			  {"id":2,"title":"Fit","original_language":"te","genre_ids":[35,18],"vote_average":7,"vote_count":500},
+			  {"id":3,"title":"Meh","original_language":"en","genre_ids":[16],"vote_average":6,"vote_count":50}]}`))
+		case "/movie/1":
+			w.Write([]byte(`{"id":1,"title":"Seen","genres":[]}`))
+		default:
+			w.Write([]byte(`{"page":1,"total_pages":1,"total_results":0,"results":[]}`))
+		}
+	}))
+	a := auth.New(pool)
+	c := catalog.New(pool, tmdb.New("k").WithBase(upstream.URL))
+	p := profile.New(pool, a)
+	mux := http.NewServeMux()
+	a.Routes(mux, false)
+	p.Routes(mux)
+	library.New(pool, a, c).Routes(mux)
+	suggest.New(pool, a, c, p).Routes(mux)
+	srv := httptest.NewServer(mux)
+	t.Cleanup(func() { srv.Close(); upstream.Close(); pool.Close() })
+	jar, _ := cookiejar.New(nil)
+	client := &http.Client{Jar: jar}
+	client.Post(srv.URL+"/api/auth/register", "application/json", strings.NewReader(`{"email":"s@example.com","name":"S","password":"long-enough"}`))
+	return srv, client, &asked
+}
+
+func do(t *testing.T, c *http.Client, method, url, body string) *http.Response {
+	t.Helper()
+	req, _ := http.NewRequest(method, url, strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	res, err := c.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return res
+}
+
+func TestSuggestUsesProfileAndSkipsWatched(t *testing.T) {
+	srv, c, asked := setup(t)
+	do(t, c, "PUT", srv.URL+"/api/profile", `{"languages":["te"],"genres":[18],"kinds":["movie"],"moods":[],"time_per_day":"1h"}`)
+	do(t, c, "PUT", srv.URL+"/api/watchlist/movie/1/watched", `{"watched":true}`)
+
+	res := do(t, c, "POST", srv.URL+"/api/suggest", `{"mood":"funny","time":"2h","company":"alone"}`)
+	if res.StatusCode != 200 {
+		t.Fatalf("suggest: %d", res.StatusCode)
+	}
+	var out suggest.Suggestion
+	json.NewDecoder(res.Body).Decode(&out)
+	if len(out.Picks) != 2 || out.Picks[0].Title.Title != "Fit" || out.Picks[1].Title.Title != "Meh" {
+		t.Fatalf("picks %+v", out.Picks)
+	}
+	if out.Picks[0].Why == "" {
+		t.Fatal("no reason given")
+	}
+	for _, q := range *asked {
+		if strings.HasPrefix(q, "/discover/movie") && !strings.HasSuffix(q, "?te") {
+			t.Fatalf("asked without the profile language: %s", q)
+		}
+	}
+
+	res = do(t, c, "GET", srv.URL+"/api/suggest", "")
+	var history []suggest.Suggestion
+	json.NewDecoder(res.Body).Decode(&history)
+	if len(history) != 1 || history[0].Answers.Mood != "funny" || len(history[0].Picks) != 2 {
+		t.Fatalf("history %+v", history)
+	}
+}
+
+func TestSuggestRefusesBadAnswers(t *testing.T) {
+	srv, c, _ := setup(t)
+	if res := do(t, c, "POST", srv.URL+"/api/suggest", `{"mood":"angry","time":"1h"}`); res.StatusCode != 400 {
+		t.Fatalf("bad mood: %d", res.StatusCode)
+	}
+	if res := do(t, c, "POST", srv.URL+"/api/suggest", `{"mood":"funny","time":"all night"}`); res.StatusCode != 400 {
+		t.Fatalf("bad time: %d", res.StatusCode)
+	}
+}
