@@ -4,3 +4,4 @@ node_modules/
 dist/
 bin/
 .DS_Store
+web/dist

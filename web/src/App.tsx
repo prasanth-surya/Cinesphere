@@ -1,0 +1,53 @@
+import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { useSignOut, useUser } from './auth'
+
+export function App() {
+  const { data: user, isPending } = useUser()
+  const signOut = useSignOut()
+  const navigate = useNavigate()
+
+  return (
+    <div className="shell">
+      <header className="topbar">
+        <Link to="/" className="brand">
+          Cinesphere
+        </Link>
+        <nav className="nav">
+          <NavLink to="/" end>
+            Browse
+          </NavLink>
+          {user && <NavLink to="/watchlist">Watchlist</NavLink>}
+          {user && <NavLink to="/suggest">Tonight</NavLink>}
+        </nav>
+        <div className="account">
+          {isPending ? null : user ? (
+            <>
+              <span className="muted">{user.name}</span>
+              <button
+                className="btn btn-ghost"
+                onClick={async () => {
+                  await signOut()
+                  navigate('/')
+                }}
+              >
+                Sign out
+              </button>
+            </>
+          ) : (
+            <>
+              <Link className="btn btn-ghost" to="/sign-in">
+                Sign in
+              </Link>
+              <Link className="btn" to="/sign-up">
+                Join
+              </Link>
+            </>
+          )}
+        </div>
+      </header>
+      <main className="content">
+        <Outlet />
+      </main>
+    </div>
+  )
+}
