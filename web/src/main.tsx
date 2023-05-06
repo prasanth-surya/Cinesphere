@@ -6,6 +6,9 @@ import { App } from './App'
 import { Browse } from './pages/Browse'
 import { SignIn, SignUp } from './pages/Auth'
 import { TitlePage } from './pages/TitlePage'
+import { Watchlist } from './pages/Watchlist'
+import { Onboarding } from './pages/Onboarding'
+import { Suggest } from './pages/Suggest'
 import './index.css'
 
 const queryClient = new QueryClient({
@@ -21,6 +24,9 @@ const router = createBrowserRouter([
       { path: 'sign-in', element: <SignIn /> },
       { path: 'sign-up', element: <SignUp /> },
       { path: 'title/:kind/:id', element: <TitlePage /> },
+      { path: 'watchlist', element: <Watchlist /> },
+      { path: 'onboarding', element: <Onboarding /> },
+      { path: 'suggest', element: <Suggest /> },
     ],
   },
 ])

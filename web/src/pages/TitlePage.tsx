@@ -1,12 +1,20 @@
-import { useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import { poster, year } from '../api'
+import { useUser } from '../auth'
 import { useGenres, useLanguages, useTitle } from '../catalog'
+import { Stars } from '../components/Stars'
+import { useRate, useRatings, useWatchlist, useWatchlistActions } from '../library'
 
 export function TitlePage() {
   const { kind = 'movie', id = '' } = useParams()
   const title = useTitle(kind, id)
   const genres = useGenres()
   const languages = useLanguages()
+  const { data: user } = useUser()
+  const watchlist = useWatchlist(!!user)
+  const ratings = useRatings(!!user)
+  const { add, remove, watched } = useWatchlistActions()
+  const { rate, unrate } = useRate()
 
   if (title.isPending) return <p className="muted">Loading…</p>
   if (title.isError || !title.data) return <p className="error">That title could not be found.</p>
@@ -34,8 +42,71 @@ export function TitlePage() {
             ))}
           </div>
           <p className="overview">{t.overview || 'No description yet.'}</p>
+          {user ? (
+            <Shelf
+              entry={watchlist.data?.find((e) => e.kind === t.kind && e.id === t.id)}
+              rating={ratings.data?.find((r) => r.kind === t.kind && r.tmdb_id === t.id)}
+              onAdd={() => add.mutate({ kind: t.kind, id: t.id })}
+              onRemove={() => remove.mutate({ kind: t.kind, id: t.id })}
+              onWatched={(w) => watched.mutate({ kind: t.kind, id: t.id, watched: w })}
+              onRate={(stars) => rate.mutate({ kind: t.kind, id: t.id, stars })}
+              onUnrate={() => unrate.mutate({ kind: t.kind, id: t.id })}
+            />
+          ) : (
+            <p className="muted">
+              <Link to="/sign-in">Sign in</Link> to add this to your watchlist or rate it.
+            </p>
+          )}
         </div>
       </div>
     </article>
+  )
+}
+
+function Shelf({
+  entry,
+  rating,
+  onAdd,
+  onRemove,
+  onWatched,
+  onRate,
+  onUnrate,
+}: {
+  entry?: { watched_at: string | null }
+  rating?: { stars: number }
+  onAdd: () => void
+  onRemove: () => void
+  onWatched: (watched: boolean) => void
+  onRate: (stars: number) => void
+  onUnrate: () => void
+}) {
+  return (
+    <div className="shelf">
+      <div className="shelf-row">
+        {entry ? (
+          <>
+            <button className="btn btn-ghost" onClick={onRemove}>
+              Remove from watchlist
+            </button>
+            <label className="check">
+              <input type="checkbox" checked={!!entry.watched_at} onChange={(e) => onWatched(e.target.checked)} />
+              Watched
+            </label>
+          </>
+        ) : (
+          <button className="btn" onClick={onAdd}>
+            + Watchlist
+          </button>
+        )}
+      </div>
+      <div className="shelf-row">
+        <Stars value={rating?.stars ?? 0} onChange={onRate} />
+        {rating && (
+          <button className="btn btn-ghost small" onClick={onUnrate}>
+            Clear rating
+          </button>
+        )}
+      </div>
+    </div>
   )
 }
