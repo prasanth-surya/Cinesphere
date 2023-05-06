@@ -5,6 +5,7 @@ import { createBrowserRouter, RouterProvider } from 'react-router-dom'
 import { App } from './App'
 import { Browse } from './pages/Browse'
 import { SignIn, SignUp } from './pages/Auth'
+import { TitlePage } from './pages/TitlePage'
 import './index.css'
 
 const queryClient = new QueryClient({
@@ -19,6 +20,7 @@ const router = createBrowserRouter([
       { index: true, element: <Browse /> },
       { path: 'sign-in', element: <SignIn /> },
       { path: 'sign-up', element: <SignUp /> },
+      { path: 'title/:kind/:id', element: <TitlePage /> },
     ],
   },
 ])
