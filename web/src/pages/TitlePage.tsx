@@ -2,6 +2,7 @@ import { Link, useParams } from 'react-router-dom'
 import { poster, year } from '../api'
 import { useUser } from '../auth'
 import { useGenres, useLanguages, useTitle } from '../catalog'
+import { Star } from '../components/Star'
 import { Stars } from '../components/Stars'
 import { useRate, useRatings, useWatchlist, useWatchlistActions } from '../library'
 
@@ -30,9 +31,14 @@ export function TitlePage() {
         <div className="title-info">
           <h1>{t.title}</h1>
           {t.original_title !== t.title && <p className="muted">{t.original_title}</p>}
-          <p className="muted">
+          <p className="muted meta">
             {[year(t.release_date), lang, t.kind === 'tv' ? 'Series' : 'Movie'].filter(Boolean).join(' · ')}
-            {t.vote_average > 0 && ` · ★ ${t.vote_average.toFixed(1)} (${t.vote_count.toLocaleString()})`}
+            {t.vote_average > 0 && (
+              <>
+                <span className="dot">·</span>
+                <Star /> {t.vote_average.toFixed(1)} ({t.vote_count.toLocaleString()})
+              </>
+            )}
           </p>
           <div className="chips static">
             {names.map((n) => (

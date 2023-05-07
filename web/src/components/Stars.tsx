@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Star } from './Star'
 
 export function Stars({ value, onChange }: { value: number; onChange: (stars: number) => void }) {
   const [hover, setHover] = useState(0)
@@ -16,7 +17,7 @@ export function Stars({ value, onChange }: { value: number; onChange: (stars: nu
           onMouseEnter={() => setHover(n)}
           onClick={() => onChange(n)}
         >
-          ★
+          <Star size={26} filled={n <= shown} />
         </button>
       ))}
     </div>

@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { api } from '../api'
 import { useUser } from '../auth'
-import { orderLanguages, useGenres, useLanguages } from '../catalog'
+import { featuredLanguages, orderLanguages, useGenres, useLanguages } from '../catalog'
 
 export interface Profile {
   languages: string[]
@@ -52,6 +52,7 @@ export function Onboarding() {
   const navigate = useNavigate()
   const [step, setStep] = useState(0)
   const [draft, setDraft] = useState<Profile | null>(null)
+  const [allLanguages, setAllLanguages] = useState(false)
   const save = useMutation({
     mutationFn: (p: Profile) => api.put<Profile>('/api/profile', p),
     onSuccess: (p) => {
@@ -76,13 +77,20 @@ export function Onboarding() {
       title: 'Which languages do you watch in?',
       hint: 'Pick as many as you like. You can always change this later.',
       body: (
-        <div className="chips">
-          {orderLanguages(languages.data).map((l) => (
-            <button key={l.iso_639_1} className={`chip ${p.languages.includes(l.iso_639_1) ? 'on' : ''}`} onClick={() => set({ languages: toggle(p.languages, l.iso_639_1) })}>
-              {l.english_name}
+        <>
+          <div className="chips">
+            {(allLanguages ? orderLanguages(languages.data) : featuredLanguages(languages.data, p.languages)).map((l) => (
+              <button key={l.iso_639_1} className={`chip ${p.languages.includes(l.iso_639_1) ? 'on' : ''}`} onClick={() => set({ languages: toggle(p.languages, l.iso_639_1) })}>
+                {l.english_name}
+              </button>
+            ))}
+          </div>
+          {!allLanguages && (
+            <button className="btn btn-ghost small" style={{ marginTop: '0.75rem' }} onClick={() => setAllLanguages(true)}>
+              Show all languages
             </button>
-          ))}
-        </div>
+          )}
+        </>
       ),
       ok: p.languages.length > 0,
     },

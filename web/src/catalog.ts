@@ -73,3 +73,8 @@ export function orderLanguages(langs: Language[]) {
   const rest = langs.filter((l) => !featured.includes(l.iso_639_1))
   return [...first, ...rest]
 }
+
+// The common ones for the onboarding step, plus any the person already chose.
+export function featuredLanguages(langs: Language[], chosen: string[]) {
+  return langs.filter((l) => featured.includes(l.iso_639_1) || chosen.includes(l.iso_639_1))
+}
