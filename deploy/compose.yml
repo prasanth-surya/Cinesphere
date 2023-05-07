@@ -1,0 +1,30 @@
+name: cinesphere
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: cinesphere
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-cinesphere}
+      POSTGRES_DB: cinesphere
+    volumes:
+      - dbdata:/var/lib/postgresql/data
+
+  api:
+    build: ../api
+    environment:
+      DATABASE_URL: postgres://cinesphere:${DB_PASSWORD:-cinesphere}@db:5432/cinesphere?sslmode=disable
+      TMDB_API_KEY: ${TMDB_API_KEY}
+      APP_ENV: production
+    depends_on:
+      - db
+
+  web:
+    build: ../web
+    ports:
+      - "8091:80"
+    depends_on:
+      - api
+
+volumes:
+  dbdata:
