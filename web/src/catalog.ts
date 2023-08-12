@@ -58,6 +58,69 @@ export function useBrowse(f: BrowseFilters) {
   })
 }
 
+export interface Person {
+  id: number
+  name: string
+  role: string
+  profile_path: string
+}
+
+export interface Provider {
+  provider_name: string
+  logo_path: string
+}
+
+export interface Season {
+  season_number: number
+  name: string
+  episode_count: number
+  air_date: string
+  poster_path: string
+}
+
+export interface Episode {
+  episode_number: number
+  name: string
+  overview: string
+  air_date: string
+  runtime: number
+  still_path: string
+  vote_average: number
+}
+
+export interface Extras {
+  runtime: number
+  status: string
+  tagline: string
+  cast: Person[]
+  crew: Person[]
+  trailer: { key: string; name: string } | null
+  similar: Title[]
+  providers: { link: string; stream: Provider[]; rent: Provider[]; buy: Provider[] } | null
+  seasons: Season[]
+  episode_count: number
+  last_air_date: string
+  companies: string[]
+  certification: string
+}
+
+export function useExtras(kind: string, id: string) {
+  return useQuery({
+    queryKey: ['extras', kind, id],
+    queryFn: () => api.get<Extras>(`/api/catalog/${kind}/${id}/extras`),
+    staleTime: 60 * 60 * 1000,
+  })
+}
+
+export function useEpisodes(id: string, season: number | null) {
+  return useQuery({
+    queryKey: ['episodes', id, season],
+    queryFn: () => api.get<Episode[]>(`/api/catalog/tv/${id}/season/${season}`),
+    enabled: season !== null,
+    staleTime: 60 * 60 * 1000,
+  })
+}
+
 export function useTitle(kind: string, id: string) {
   return useQuery({
     queryKey: ['title', kind, id],

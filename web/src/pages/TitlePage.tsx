@@ -1,16 +1,18 @@
 import { Link, useParams } from 'react-router-dom'
 import { poster, year } from '../api'
 import { useUser } from '../auth'
-import { useGenres, useLanguages, useTitle } from '../catalog'
+import { useExtras, useGenres, useLanguages, useTitle } from '../catalog'
 import { Star } from '../components/Star'
 import { Stars } from '../components/Stars'
 import { useRate, useRatings, useWatchlist, useWatchlistActions } from '../library'
+import { TitleExtras, TitleFacts } from './TitleExtras'
 
 export function TitlePage() {
   const { kind = 'movie', id = '' } = useParams()
   const title = useTitle(kind, id)
   const genres = useGenres()
   const languages = useLanguages()
+  const extras = useExtras(kind, id)
   const { data: user } = useUser()
   const watchlist = useWatchlist(!!user)
   const ratings = useRatings(!!user)
@@ -47,6 +49,7 @@ export function TitlePage() {
               </span>
             ))}
           </div>
+          <TitleFacts t={t} extras={extras.data} />
           <p className="overview">{t.overview || 'No description yet.'}</p>
           {user ? (
             <Shelf
@@ -65,6 +68,7 @@ export function TitlePage() {
           )}
         </div>
       </div>
+      <TitleExtras t={t} />
     </article>
   )
 }
