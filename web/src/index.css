@@ -1,14 +1,16 @@
 :root {
-  --bg: #0f1115;
-  --bg-raised: #171a21;
-  --bg-hover: #1f2330;
-  --line: #2a2f3c;
-  --text: #e8eaf0;
-  --muted: #8b93a7;
-  --accent: #f5b94a;
-  --accent-ink: #1a1200;
-  --danger: #ff6b6b;
-  --radius: 10px;
+  --bg: #0c0c10;
+  --bg-raised: #15151c;
+  --bg-hover: #1e1e28;
+  --line: #2a2a38;
+  --text: #ebe8f0;
+  --muted: #8e8a9e;
+  --accent: #8b7cd6;
+  --accent-soft: #2a2544;
+  --accent-ink: #0d0a1a;
+  --gold: #e6c79c;
+  --danger: #ff7a7a;
+  --radius: 12px;
   font-family: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   color: var(--text);
   background: var(--bg);
@@ -59,8 +61,8 @@ h2 {
 
 .brand {
   font-weight: 700;
-  letter-spacing: 0.02em;
-  color: var(--accent);
+  letter-spacing: 0.04em;
+  color: var(--gold);
 }
 
 .nav {
@@ -77,7 +79,7 @@ h2 {
 .nav a.active,
 .nav a:hover {
   color: var(--text);
-  border-bottom-color: var(--accent);
+  border-bottom-color: var(--gold);
 }
 
 .account {
@@ -95,7 +97,7 @@ h2 {
 }
 
 .meta .star-icon {
-  color: var(--accent);
+  color: var(--gold);
 }
 
 .dot {
@@ -149,10 +151,15 @@ h2 {
   border-radius: var(--radius);
   border: 1px solid transparent;
   background: var(--accent);
-  color: var(--accent-ink);
+  color: #fff;
   font: inherit;
   font-weight: 600;
   cursor: pointer;
+  transition: background 0.15s, transform 0.1s;
+}
+
+.btn:active {
+  transform: translateY(1px);
 }
 
 .btn:hover {
@@ -296,9 +303,9 @@ textarea:focus {
 }
 
 .chip.on {
-  background: var(--accent);
+  background: var(--accent-soft);
   border-color: var(--accent);
-  color: var(--accent-ink);
+  color: var(--text);
 }
 
 .selects {
@@ -454,7 +461,7 @@ textarea:focus {
 }
 
 .star.on {
-  color: var(--accent);
+  color: var(--gold);
 }
 
 .btn.small {
