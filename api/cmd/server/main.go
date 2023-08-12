@@ -36,7 +36,7 @@ func main() {
 	mux := http.NewServeMux()
 	authSvc := auth.New(pool)
 	authSvc.Routes(mux, !cfg.Dev)
-	cat := catalog.New(pool, tmdb.New(cfg.TMDBKey))
+	cat := catalog.New(pool, tmdb.New(cfg.TMDBKey)).WithCountry(cfg.Country)
 	cat.Routes(mux)
 	prof := profile.New(pool, authSvc)
 	prof.Routes(mux)

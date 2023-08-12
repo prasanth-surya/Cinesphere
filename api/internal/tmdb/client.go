@@ -242,3 +242,204 @@ func joinInts(xs []int, sep string) string {
 	}
 	return s
 }
+
+type Person struct {
+	ID          int    `json:"id"`
+	Name        string `json:"name"`
+	Role        string `json:"role"` // character for cast, job for crew
+	ProfilePath string `json:"profile_path"`
+}
+
+type Video struct {
+	Key  string `json:"key"`
+	Name string `json:"name"`
+	Site string `json:"site"`
+	Type string `json:"type"`
+}
+
+type Provider struct {
+	Name     string `json:"provider_name"`
+	LogoPath string `json:"logo_path"`
+}
+
+type Providers struct {
+	Link   string     `json:"link"`
+	Stream []Provider `json:"stream"`
+	Rent   []Provider `json:"rent"`
+	Buy    []Provider `json:"buy"`
+}
+
+type Season struct {
+	Number       int    `json:"season_number"`
+	Name         string `json:"name"`
+	EpisodeCount int    `json:"episode_count"`
+	AirDate      string `json:"air_date"`
+	PosterPath   string `json:"poster_path"`
+}
+
+type Episode struct {
+	Number   int     `json:"episode_number"`
+	Name     string  `json:"name"`
+	Overview string  `json:"overview"`
+	AirDate  string  `json:"air_date"`
+	Runtime  int     `json:"runtime"`
+	Still    string  `json:"still_path"`
+	Vote     float64 `json:"vote_average"`
+}
+
+// Extras is everything a title page shows beyond the title itself.
+type Extras struct {
+	Runtime       int        `json:"runtime"`
+	Status        string     `json:"status"`
+	Tagline       string     `json:"tagline"`
+	Cast          []Person   `json:"cast"`
+	Crew          []Person   `json:"crew"`
+	Trailer       *Video     `json:"trailer"`
+	Similar       []Title    `json:"similar"`
+	Providers     *Providers `json:"providers"`
+	Seasons       []Season   `json:"seasons"`
+	EpisodeCount  int        `json:"episode_count"`
+	LastAirDate   string     `json:"last_air_date"`
+	Companies     []string   `json:"companies"`
+	Certification string     `json:"certification"`
+}
+
+// Details with everything appended in one request.
+func (c *Client) Extras(ctx context.Context, kind string, id int, country string) (Extras, error) {
+	q := url.Values{}
+	q.Set("append_to_response", "credits,videos,recommendations,watch/providers,release_dates,content_ratings")
+	var raw struct {
+		Runtime        int      `json:"runtime"`
+		EpisodeRunTime []int    `json:"episode_run_time"`
+		Status         string   `json:"status"`
+		Tagline        string   `json:"tagline"`
+		NumberOfEps    int      `json:"number_of_episodes"`
+		LastAirDate    string   `json:"last_air_date"`
+		Seasons        []Season `json:"seasons"`
+		Companies      []struct {
+			Name string `json:"name"`
+		} `json:"production_companies"`
+		Credits struct {
+			Cast []struct {
+				ID          int    `json:"id"`
+				Name        string `json:"name"`
+				Character   string `json:"character"`
+				ProfilePath string `json:"profile_path"`
+			} `json:"cast"`
+			Crew []struct {
+				ID          int    `json:"id"`
+				Name        string `json:"name"`
+				Job         string `json:"job"`
+				ProfilePath string `json:"profile_path"`
+			} `json:"crew"`
+		} `json:"credits"`
+		Videos struct {
+			Results []Video `json:"results"`
+		} `json:"videos"`
+		Recommendations rawPage `json:"recommendations"`
+		WatchProviders  struct {
+			Results map[string]struct {
+				Link     string     `json:"link"`
+				Flatrate []Provider `json:"flatrate"`
+				Rent     []Provider `json:"rent"`
+				Buy      []Provider `json:"buy"`
+			} `json:"results"`
+		} `json:"watch/providers"`
+		ReleaseDates struct {
+			Results []struct {
+				Country string `json:"iso_3166_1"`
+				Dates   []struct {
+					Certification string `json:"certification"`
+				} `json:"release_dates"`
+			} `json:"results"`
+		} `json:"release_dates"`
+		ContentRatings struct {
+			Results []struct {
+				Country string `json:"iso_3166_1"`
+				Rating  string `json:"rating"`
+			} `json:"results"`
+		} `json:"content_ratings"`
+	}
+	if err := c.get(ctx, fmt.Sprintf("/%s/%d", kind, id), q, &raw); err != nil {
+		return Extras{}, err
+	}
+	e := Extras{
+		Runtime: raw.Runtime, Status: raw.Status, Tagline: raw.Tagline,
+		EpisodeCount: raw.NumberOfEps, LastAirDate: raw.LastAirDate,
+		Cast: []Person{}, Crew: []Person{}, Similar: []Title{}, Seasons: []Season{}, Companies: []string{},
+	}
+	if e.Runtime == 0 && len(raw.EpisodeRunTime) > 0 {
+		e.Runtime = raw.EpisodeRunTime[0]
+	}
+	for i, p := range raw.Credits.Cast {
+		if i == 12 {
+			break
+		}
+		e.Cast = append(e.Cast, Person{ID: p.ID, Name: p.Name, Role: p.Character, ProfilePath: p.ProfilePath})
+	}
+	for _, p := range raw.Credits.Crew {
+		switch p.Job {
+		case "Director", "Writer", "Screenplay", "Story", "Creator", "Original Music Composer", "Director of Photography":
+			e.Crew = append(e.Crew, Person{ID: p.ID, Name: p.Name, Role: p.Job, ProfilePath: p.ProfilePath})
+		}
+	}
+	for _, v := range raw.Videos.Results {
+		if v.Site == "YouTube" && v.Type == "Trailer" {
+			v := v
+			e.Trailer = &v
+			break
+		}
+	}
+	for i, t := range raw.Recommendations.page(kind).Results {
+		if i == 12 {
+			break
+		}
+		e.Similar = append(e.Similar, t)
+	}
+	if p, ok := raw.WatchProviders.Results[country]; ok {
+		e.Providers = &Providers{Link: p.Link, Stream: nonNil(p.Flatrate), Rent: nonNil(p.Rent), Buy: nonNil(p.Buy)}
+	}
+	for _, s := range raw.Seasons {
+		if s.Number > 0 {
+			e.Seasons = append(e.Seasons, s)
+		}
+	}
+	for _, co := range raw.Companies {
+		e.Companies = append(e.Companies, co.Name)
+	}
+	for _, r := range raw.ReleaseDates.Results {
+		if r.Country == country {
+			for _, d := range r.Dates {
+				if d.Certification != "" {
+					e.Certification = d.Certification
+				}
+			}
+		}
+	}
+	for _, r := range raw.ContentRatings.Results {
+		if r.Country == country && r.Rating != "" {
+			e.Certification = r.Rating
+		}
+	}
+	return e, nil
+}
+
+func (c *Client) SeasonEpisodes(ctx context.Context, id, season int) ([]Episode, error) {
+	var raw struct {
+		Episodes []Episode `json:"episodes"`
+	}
+	if err := c.get(ctx, fmt.Sprintf("/tv/%d/season/%d", id, season), nil, &raw); err != nil {
+		return nil, err
+	}
+	if raw.Episodes == nil {
+		raw.Episodes = []Episode{}
+	}
+	return raw.Episodes, nil
+}
+
+func nonNil(p []Provider) []Provider {
+	if p == nil {
+		return []Provider{}
+	}
+	return p
+}

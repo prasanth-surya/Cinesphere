@@ -16,6 +16,38 @@ func (s *Service) Routes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/catalog/{kind}", s.handleBrowse)
 	mux.HandleFunc("GET /api/catalog/{kind}/search", s.handleSearch)
 	mux.HandleFunc("GET /api/catalog/{kind}/{id}", s.handleTitle)
+	mux.HandleFunc("GET /api/catalog/{kind}/{id}/extras", s.handleExtras)
+	mux.HandleFunc("GET /api/catalog/tv/{id}/season/{n}", s.handleSeason)
+}
+
+func (s *Service) handleExtras(w http.ResponseWriter, r *http.Request) {
+	kind := r.PathValue("kind")
+	id := atoi(r.PathValue("id"))
+	if !ValidKind(kind) || id <= 0 {
+		httpx.Error(w, http.StatusNotFound, "not found")
+		return
+	}
+	e, err := s.Extras(r.Context(), kind, id)
+	if err != nil {
+		upstream(w, err)
+		return
+	}
+	httpx.JSON(w, http.StatusOK, e)
+}
+
+func (s *Service) handleSeason(w http.ResponseWriter, r *http.Request) {
+	id := atoi(r.PathValue("id"))
+	n := atoi(r.PathValue("n"))
+	if id <= 0 || n <= 0 {
+		httpx.Error(w, http.StatusNotFound, "not found")
+		return
+	}
+	eps, err := s.Episodes(r.Context(), id, n)
+	if err != nil {
+		upstream(w, err)
+		return
+	}
+	httpx.JSON(w, http.StatusOK, eps)
 }
 
 func (s *Service) handleGenres(w http.ResponseWriter, r *http.Request) {

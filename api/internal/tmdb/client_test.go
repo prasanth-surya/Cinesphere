@@ -59,3 +59,52 @@ func TestErrorCarriesStatus(t *testing.T) {
 		t.Fatalf("err %v", err)
 	}
 }
+
+func TestExtrasPicksTheUsefulParts(t *testing.T) {
+	c := fake(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/movie/9" || r.URL.Query().Get("append_to_response") == "" {
+			t.Errorf("request %s", r.URL)
+		}
+		w.Write([]byte(`{"id":9,"title":"Film","runtime":121,"status":"Released","tagline":"Go.",
+		 "production_companies":[{"name":"Studio"}],
+		 "credits":{"cast":[{"id":1,"name":"Ana","character":"Lead"}],"crew":[{"id":2,"name":"Bo","job":"Director"},{"id":3,"name":"Cy","job":"Gaffer"}]},
+		 "videos":{"results":[{"key":"x","site":"Vimeo","type":"Trailer"},{"key":"y","site":"YouTube","type":"Trailer","name":"Official"}]},
+		 "recommendations":{"results":[{"id":10,"title":"Other"}]},
+		 "watch/providers":{"results":{"IN":{"link":"l","flatrate":[{"provider_name":"Hotstar"}]},"US":{"link":"u"}}},
+		 "release_dates":{"results":[{"iso_3166_1":"IN","release_dates":[{"certification":"UA"}]}]}}`))
+	})
+	e, err := c.Extras(context.Background(), "movie", 9, "IN")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if e.Runtime != 121 || len(e.Cast) != 1 || len(e.Crew) != 1 || e.Crew[0].Role != "Director" {
+		t.Errorf("extras %+v", e)
+	}
+	if e.Trailer == nil || e.Trailer.Key != "y" {
+		t.Errorf("trailer %+v", e.Trailer)
+	}
+	if len(e.Similar) != 1 || e.Similar[0].Kind != "movie" {
+		t.Errorf("similar %+v", e.Similar)
+	}
+	if e.Providers == nil || len(e.Providers.Stream) != 1 || e.Providers.Stream[0].Name != "Hotstar" || len(e.Providers.Rent) != 0 {
+		t.Errorf("providers %+v", e.Providers)
+	}
+	if e.Certification != "UA" || e.Companies[0] != "Studio" {
+		t.Errorf("cert %q companies %v", e.Certification, e.Companies)
+	}
+}
+
+func TestExtrasForTV(t *testing.T) {
+	c := fake(t, func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte(`{"id":4,"name":"Show","episode_run_time":[45],"status":"Ended","number_of_episodes":20,"last_air_date":"2020-01-01",
+		 "seasons":[{"season_number":0,"name":"Specials"},{"season_number":1,"name":"Season 1","episode_count":10}],
+		 "content_ratings":{"results":[{"iso_3166_1":"IN","rating":"16+"}]}}`))
+	})
+	e, err := c.Extras(context.Background(), "tv", 4, "IN")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if e.Runtime != 45 || e.EpisodeCount != 20 || len(e.Seasons) != 1 || e.Seasons[0].Number != 1 || e.Certification != "16+" {
+		t.Errorf("extras %+v", e)
+	}
+}

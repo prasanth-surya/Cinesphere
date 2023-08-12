@@ -27,7 +27,13 @@ func fakeTMDB(t *testing.T, hits *atomic.Int32) *httptest.Server {
 		case "/discover/movie":
 			w.Write([]byte(`{"page":1,"total_pages":1,"total_results":1,"results":[{"id":5,"title":"Film","original_language":"te","genre_ids":[28]}]}`))
 		case "/movie/5":
+			if r.URL.Query().Get("append_to_response") != "" {
+				w.Write([]byte(`{"id":5,"title":"Film","runtime":100,"credits":{"cast":[{"id":1,"name":"Ana","character":"Lead"}]},"recommendations":{"results":[{"id":6,"title":"Next"}]}}`))
+				return
+			}
 			w.Write([]byte(`{"id":5,"title":"Film","original_language":"te","genres":[{"id":28,"name":"Action"}]}`))
+		case "/tv/7/season/2":
+			w.Write([]byte(`{"episodes":[{"episode_number":1,"name":"Pilot"}]}`))
 		default:
 			w.WriteHeader(404)
 			w.Write([]byte(`{"status_message":"The resource you requested could not be found."}`))
@@ -124,5 +130,32 @@ func TestRefusals(t *testing.T) {
 	}
 	if code := get(t, srv.URL+"/api/catalog/movie/999", nil); code != 404 {
 		t.Errorf("missing title: %d", code)
+	}
+}
+
+func TestExtrasAndEpisodes(t *testing.T) {
+	srv, hits := setup(t)
+	var e tmdb.Extras
+	if code := get(t, srv.URL+"/api/catalog/movie/5/extras", &e); code != 200 {
+		t.Fatalf("extras: %d", code)
+	}
+	if e.Runtime != 100 || len(e.Cast) != 1 || len(e.Similar) != 1 {
+		t.Fatalf("extras %+v", e)
+	}
+	get(t, srv.URL+"/api/catalog/movie/5/extras", &e)
+	if hits.Load() != 1 {
+		t.Fatalf("extras asked upstream %d times", hits.Load())
+	}
+	var title tmdb.Title
+	get(t, srv.URL+"/api/catalog/movie/6", &title)
+	if title.Title != "Next" || hits.Load() != 1 {
+		t.Fatalf("similar title not cached: %+v after %d calls", title, hits.Load())
+	}
+	var eps []tmdb.Episode
+	if code := get(t, srv.URL+"/api/catalog/tv/7/season/2", &eps); code != 200 || len(eps) != 1 || eps[0].Name != "Pilot" {
+		t.Fatalf("season: %d %+v", code, eps)
+	}
+	if code := get(t, srv.URL+"/api/catalog/tv/7/season/0", nil); code != 404 {
+		t.Fatalf("season 0: %d", code)
 	}
 }

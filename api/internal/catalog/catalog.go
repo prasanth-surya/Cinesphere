@@ -5,6 +5,8 @@ package catalog
 import (
 	"context"
 	"errors"
+	"fmt"
+	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -20,12 +22,51 @@ var Kinds = []string{"movie", "tv"}
 func ValidKind(k string) bool { return k == "movie" || k == "tv" }
 
 type Service struct {
-	db   *pgxpool.Pool
-	tmdb *tmdb.Client
+	db      *pgxpool.Pool
+	tmdb    *tmdb.Client
+	country string
+
+	mu     sync.Mutex
+	extras map[string]cachedExtras
+}
+
+type cachedExtras struct {
+	at time.Time
+	v  tmdb.Extras
 }
 
 func New(db *pgxpool.Pool, c *tmdb.Client) *Service {
-	return &Service{db: db, tmdb: c}
+	return &Service{db: db, tmdb: c, country: "IN", extras: map[string]cachedExtras{}}
+}
+
+// WithCountry sets where "where to watch" and age ratings are read for.
+func (s *Service) WithCountry(code string) *Service {
+	s.country = code
+	return s
+}
+
+// Extras are kept in memory for a day; a restart just asks again.
+func (s *Service) Extras(ctx context.Context, kind string, id int) (tmdb.Extras, error) {
+	key := fmt.Sprintf("%s:%d", kind, id)
+	s.mu.Lock()
+	hit, ok := s.extras[key]
+	s.mu.Unlock()
+	if ok && time.Since(hit.at) < titleTTL {
+		return hit.v, nil
+	}
+	e, err := s.tmdb.Extras(ctx, kind, id, s.country)
+	if err != nil {
+		return e, err
+	}
+	s.remember(ctx, e.Similar)
+	s.mu.Lock()
+	s.extras[key] = cachedExtras{at: time.Now(), v: e}
+	s.mu.Unlock()
+	return e, nil
+}
+
+func (s *Service) Episodes(ctx context.Context, id, season int) ([]tmdb.Episode, error) {
+	return s.tmdb.SeasonEpisodes(ctx, id, season)
 }
 
 // Genres returns the genre list for a kind, fetched once and kept.

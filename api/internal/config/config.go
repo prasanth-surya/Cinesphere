@@ -11,6 +11,7 @@ type Config struct {
 	DatabaseURL string
 	TMDBKey     string
 	CookieKey   string
+	Country     string
 	Dev         bool
 }
 
@@ -20,7 +21,11 @@ func Load() (Config, error) {
 		DatabaseURL: os.Getenv("DATABASE_URL"),
 		TMDBKey:     os.Getenv("TMDB_API_KEY"),
 		CookieKey:   os.Getenv("COOKIE_KEY"),
+		Country:     os.Getenv("COUNTRY"),
 		Dev:         os.Getenv("APP_ENV") != "production",
+	}
+	if c.Country == "" {
+		c.Country = "IN"
 	}
 	if p := os.Getenv("PORT"); p != "" {
 		n, err := strconv.Atoi(p)
