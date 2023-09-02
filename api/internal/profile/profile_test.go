@@ -78,3 +78,32 @@ func TestProfileNeedsSignIn(t *testing.T) {
 		t.Fatalf("options: %d", res.StatusCode)
 	}
 }
+
+func TestProfileKeepsTheRestOfTheAnswers(t *testing.T) {
+	srv, c := signedIn(t)
+	req, _ := http.NewRequest(http.MethodPut, srv.URL+"/api/profile", strings.NewReader(
+		`{"languages":["te"],"genres":[18,27,35],"kinds":["movie"],"moods":[],"time_per_day":"1h",
+		  "styles":["slow-burn","weird","twists"],"runtime":"long","era":"any","reach":"hidden","audio":"original","show_status":"nope",
+		  "avoid_genres":[27],"favourites":[{"kind":"movie","tmdb_id":5},{"kind":"book","tmdb_id":6},{"kind":"tv","tmdb_id":0}]}`))
+	req.Header.Set("Content-Type", "application/json")
+	res, err := c.Do(req)
+	if err != nil || res.StatusCode != 200 {
+		t.Fatalf("save: %v %v", err, res.StatusCode)
+	}
+	var p profile.Profile
+	json.NewDecoder(res.Body).Decode(&p)
+	if len(p.Styles) != 2 || p.Runtime != "long" || p.Reach != "hidden" || p.ShowStatus != "" {
+		t.Fatalf("saved %+v", p)
+	}
+	if len(p.Genres) != 2 || len(p.AvoidGenres) != 1 {
+		t.Fatalf("avoided genre still wanted: %+v", p)
+	}
+	if len(p.Favourites) != 1 || p.Favourites[0].TmdbID != 5 {
+		t.Fatalf("favourites %+v", p.Favourites)
+	}
+	res, _ = c.Get(srv.URL + "/api/profile")
+	json.NewDecoder(res.Body).Decode(&p)
+	if len(p.Favourites) != 1 || p.Era != "any" {
+		t.Fatalf("read back %+v", p)
+	}
+}

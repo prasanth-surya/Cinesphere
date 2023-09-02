@@ -18,13 +18,43 @@ import (
 var Moods = []string{"light", "thrilling", "emotional", "thoughtful", "scary", "romantic", "funny"}
 var TimeOptions = []string{"30m", "1h", "2h", "binge"}
 
+// How someone likes a story told. These feed the recommendations once a
+// title's keywords are known; until then they are kept and shown back.
+var Styles = []string{
+	"mind-bending", "twists", "slow-burn", "emotional", "complex-characters", "realistic",
+	"dark", "nonlinear", "world-building", "visual", "character-driven", "fast-paced",
+}
+var RuntimeOptions = []string{"short", "medium", "long"}
+var EraOptions = []string{"classic", "modern", "any"}
+var ReachOptions = []string{"popular", "hidden", "mix"}
+var AudioOptions = []string{"original", "dubbed", "either"}
+var ShowStatusOptions = []string{"completed", "running", "either"}
+
+type Favourite struct {
+	Kind   string `json:"kind"`
+	TmdbID int    `json:"tmdb_id"`
+}
+
 type Profile struct {
-	Languages   []string   `json:"languages"`
-	Genres      []int      `json:"genres"`
-	Kinds       []string   `json:"kinds"`
-	Moods       []string   `json:"moods"`
-	TimePerDay  string     `json:"time_per_day"`
-	OnboardedAt *time.Time `json:"onboarded_at"`
+	Languages   []string    `json:"languages"`
+	Genres      []int       `json:"genres"`
+	Kinds       []string    `json:"kinds"`
+	Moods       []string    `json:"moods"`
+	TimePerDay  string      `json:"time_per_day"`
+	Styles      []string    `json:"styles"`
+	Runtime     string      `json:"runtime"`
+	Era         string      `json:"era"`
+	Reach       string      `json:"reach"`
+	Audio       string      `json:"audio"`
+	ShowStatus  string      `json:"show_status"`
+	AvoidGenres []int       `json:"avoid_genres"`
+	Favourites  []Favourite `json:"favourites"`
+	OnboardedAt *time.Time  `json:"onboarded_at"`
+}
+
+func empty() Profile {
+	return Profile{Languages: []string{}, Genres: []int{}, Kinds: []string{}, Moods: []string{},
+		Styles: []string{}, AvoidGenres: []int{}, Favourites: []Favourite{}}
 }
 
 type Service struct {
@@ -37,27 +67,60 @@ func New(db *pgxpool.Pool, a *auth.Service) *Service {
 }
 
 func (s *Service) Get(ctx context.Context, userID int64) (Profile, error) {
-	var p Profile
+	p := empty()
 	err := s.db.QueryRow(ctx,
-		`select languages, genres, kinds, moods, time_per_day, onboarded_at from profiles where user_id = $1`, userID).
-		Scan(&p.Languages, &p.Genres, &p.Kinds, &p.Moods, &p.TimePerDay, &p.OnboardedAt)
+		`select languages, genres, kinds, moods, time_per_day, styles, runtime, era, reach, audio, show_status, avoid_genres, onboarded_at
+		 from profiles where user_id = $1`, userID).
+		Scan(&p.Languages, &p.Genres, &p.Kinds, &p.Moods, &p.TimePerDay, &p.Styles, &p.Runtime, &p.Era, &p.Reach,
+			&p.Audio, &p.ShowStatus, &p.AvoidGenres, &p.OnboardedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return Profile{Languages: []string{}, Genres: []int{}, Kinds: []string{}, Moods: []string{}}, nil
+		return empty(), nil
+	}
+	if err != nil {
+		return p, err
+	}
+	rows, err := s.db.Query(ctx, `select kind, tmdb_id from favourites where user_id = $1 order by added_at`, userID)
+	if err != nil {
+		return p, err
+	}
+	p.Favourites, err = pgx.CollectRows(rows, pgx.RowToStructByPos[Favourite])
+	if p.Favourites == nil {
+		p.Favourites = []Favourite{}
 	}
 	return p, err
 }
 
 func (s *Service) Save(ctx context.Context, userID int64, p Profile) (Profile, error) {
 	p = clean(p)
-	_, err := s.db.Exec(ctx,
-		`insert into profiles (user_id, languages, genres, kinds, moods, time_per_day, onboarded_at)
-		 values ($1, $2, $3, $4, $5, $6, now())
+	tx, err := s.db.Begin(ctx)
+	if err != nil {
+		return p, err
+	}
+	defer tx.Rollback(ctx)
+	_, err = tx.Exec(ctx,
+		`insert into profiles (user_id, languages, genres, kinds, moods, time_per_day, styles, runtime, era, reach, audio, show_status, avoid_genres, onboarded_at)
+		 values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, now())
 		 on conflict (user_id) do update set
 		   languages = excluded.languages, genres = excluded.genres, kinds = excluded.kinds,
-		   moods = excluded.moods, time_per_day = excluded.time_per_day,
+		   moods = excluded.moods, time_per_day = excluded.time_per_day, styles = excluded.styles,
+		   runtime = excluded.runtime, era = excluded.era, reach = excluded.reach, audio = excluded.audio,
+		   show_status = excluded.show_status, avoid_genres = excluded.avoid_genres,
 		   onboarded_at = coalesce(profiles.onboarded_at, now()), updated_at = now()`,
-		userID, p.Languages, p.Genres, p.Kinds, p.Moods, p.TimePerDay)
+		userID, p.Languages, p.Genres, p.Kinds, p.Moods, p.TimePerDay, p.Styles, p.Runtime, p.Era, p.Reach,
+		p.Audio, p.ShowStatus, p.AvoidGenres)
 	if err != nil {
+		return p, err
+	}
+	if _, err := tx.Exec(ctx, `delete from favourites where user_id = $1`, userID); err != nil {
+		return p, err
+	}
+	for _, f := range p.Favourites {
+		if _, err := tx.Exec(ctx, `insert into favourites (user_id, kind, tmdb_id) values ($1, $2, $3) on conflict do nothing`,
+			userID, f.Kind, f.TmdbID); err != nil {
+			return p, err
+		}
+	}
+	if err := tx.Commit(ctx); err != nil {
 		return p, err
 	}
 	return s.Get(ctx, userID)
@@ -67,13 +130,51 @@ func clean(p Profile) Profile {
 	p.Languages = dedupe(p.Languages)
 	p.Kinds = keep(dedupe(p.Kinds), []string{"movie", "tv"})
 	p.Moods = keep(dedupe(p.Moods), Moods)
-	if !contains(TimeOptions, p.TimePerDay) {
-		p.TimePerDay = ""
-	}
+	p.Styles = keep(dedupe(p.Styles), Styles)
+	p.TimePerDay = oneOf(p.TimePerDay, TimeOptions)
+	p.Runtime = oneOf(p.Runtime, RuntimeOptions)
+	p.Era = oneOf(p.Era, EraOptions)
+	p.Reach = oneOf(p.Reach, ReachOptions)
+	p.Audio = oneOf(p.Audio, AudioOptions)
+	p.ShowStatus = oneOf(p.ShowStatus, ShowStatusOptions)
 	if p.Genres == nil {
 		p.Genres = []int{}
 	}
+	if p.AvoidGenres == nil {
+		p.AvoidGenres = []int{}
+	}
+	// A genre cannot be both wanted and avoided; avoiding wins.
+	wanted := []int{}
+	for _, g := range p.Genres {
+		if !containsInt(p.AvoidGenres, g) {
+			wanted = append(wanted, g)
+		}
+	}
+	p.Genres = wanted
+	favs := []Favourite{}
+	for _, f := range p.Favourites {
+		if (f.Kind == "movie" || f.Kind == "tv") && f.TmdbID > 0 && len(favs) < 10 {
+			favs = append(favs, f)
+		}
+	}
+	p.Favourites = favs
 	return p
+}
+
+func oneOf(v string, allowed []string) string {
+	if contains(allowed, v) {
+		return v
+	}
+	return ""
+}
+
+func containsInt(xs []int, x int) bool {
+	for _, y := range xs {
+		if y == x {
+			return true
+		}
+	}
+	return false
 }
 
 func dedupe(xs []string) []string {
@@ -140,8 +241,14 @@ func (s *Service) handleSave(w http.ResponseWriter, r *http.Request) {
 // agree on the words.
 func (s *Service) handleOptions(w http.ResponseWriter, r *http.Request) {
 	httpx.JSON(w, http.StatusOK, map[string]any{
-		"kinds": []string{"movie", "tv"},
-		"moods": Moods,
-		"time":  TimeOptions,
+		"kinds":       []string{"movie", "tv"},
+		"moods":       Moods,
+		"time":        TimeOptions,
+		"styles":      Styles,
+		"runtime":     RuntimeOptions,
+		"era":         EraOptions,
+		"reach":       ReachOptions,
+		"audio":       AudioOptions,
+		"show_status": ShowStatusOptions,
 	})
 }
