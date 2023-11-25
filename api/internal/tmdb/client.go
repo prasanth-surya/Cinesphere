@@ -494,3 +494,56 @@ func nonNil(p []Provider) []Provider {
 	}
 	return p
 }
+
+// Trending this week, movies and tv together or one kind.
+func (c *Client) Trending(ctx context.Context, kind string) (Page, error) {
+	var raw struct {
+		Page         int `json:"page"`
+		TotalPages   int `json:"total_pages"`
+		TotalResults int `json:"total_results"`
+		Results      []struct {
+			rawTitle
+			MediaType string `json:"media_type"`
+		} `json:"results"`
+	}
+	if err := c.get(ctx, "/trending/"+kind+"/week", nil, &raw); err != nil {
+		return Page{}, err
+	}
+	out := Page{Page: raw.Page, TotalPages: raw.TotalPages, TotalResults: raw.TotalResults, Results: []Title{}}
+	for _, r := range raw.Results {
+		k := r.MediaType
+		if k == "" {
+			k = kind
+		}
+		if k != "movie" && k != "tv" {
+			continue
+		}
+		out.Results = append(out.Results, r.rawTitle.title(k))
+	}
+	return out, nil
+}
+
+// List is one of TMDB's ready lists: now_playing, upcoming, top_rated or
+// popular for movies; on_the_air, airing_today, top_rated or popular for tv.
+func (c *Client) List(ctx context.Context, kind, list string, region string, page int) (Page, error) {
+	q := url.Values{}
+	if region != "" {
+		q.Set("region", region)
+	}
+	if page > 0 {
+		q.Set("page", fmt.Sprint(page))
+	}
+	var raw rawPage
+	if err := c.get(ctx, "/"+kind+"/"+list, q, &raw); err != nil {
+		return Page{}, err
+	}
+	return raw.page(kind), nil
+}
+
+func (c *Client) Recommendations(ctx context.Context, kind string, id int) (Page, error) {
+	var raw rawPage
+	if err := c.get(ctx, fmt.Sprintf("/%s/%d/recommendations", kind, id), nil, &raw); err != nil {
+		return Page{}, err
+	}
+	return raw.page(kind), nil
+}

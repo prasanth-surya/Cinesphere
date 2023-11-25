@@ -116,3 +116,19 @@ func TestExtrasForTV(t *testing.T) {
 		t.Errorf("credits %+v %+v", e.Cast, e.Crew)
 	}
 }
+
+func TestTrendingKeepsOnlyMoviesAndShows(t *testing.T) {
+	c := fake(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/trending/all/week" {
+			t.Errorf("path %s", r.URL.Path)
+		}
+		w.Write([]byte(`{"page":1,"results":[{"id":1,"title":"Film","media_type":"movie"},{"id":2,"name":"Show","media_type":"tv"},{"id":3,"name":"Someone","media_type":"person"}]}`))
+	})
+	page, err := c.Trending(context.Background(), "all")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(page.Results) != 2 || page.Results[1].Kind != "tv" || page.Results[1].Title != "Show" {
+		t.Errorf("results %+v", page.Results)
+	}
+}

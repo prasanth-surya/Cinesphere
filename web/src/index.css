@@ -883,3 +883,81 @@ textarea:focus {
 .settings .card h2 {
   margin-bottom: 0.75rem;
 }
+
+.home {
+  display: flex;
+  flex-direction: column;
+  gap: 2rem;
+}
+
+.hero {
+  display: flex;
+  align-items: flex-end;
+  min-height: 360px;
+  border-radius: var(--radius);
+  overflow: hidden;
+  background-color: var(--bg-raised);
+  background-size: cover;
+  background-position: center 25%;
+  border: 1px solid var(--line);
+  position: relative;
+}
+
+.hero::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, rgba(12, 12, 16, 0.95) 0%, rgba(12, 12, 16, 0.55) 45%, rgba(12, 12, 16, 0.05) 100%);
+}
+
+.hero-text {
+  position: relative;
+  padding: 1.5rem;
+  max-width: 620px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.hero-text h1 {
+  margin: 0;
+  font-size: 2rem;
+}
+
+.hero-text p {
+  margin: 0;
+}
+
+.hero-overview {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  line-height: 1.5;
+}
+
+.welcome h2 {
+  margin-bottom: 0.4rem;
+}
+
+.row-head {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.75rem;
+}
+
+.row-head h2 {
+  margin: 0;
+}
+
+@media (max-width: 640px) {
+  .hero {
+    min-height: 260px;
+  }
+
+  .hero-text h1 {
+    font-size: 1.4rem;
+  }
+}

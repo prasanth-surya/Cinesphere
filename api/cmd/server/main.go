@@ -11,6 +11,7 @@ import (
 	"github.com/prasanth-surya/Cinesphere/api/internal/catalog"
 	"github.com/prasanth-surya/Cinesphere/api/internal/config"
 	"github.com/prasanth-surya/Cinesphere/api/internal/db"
+	"github.com/prasanth-surya/Cinesphere/api/internal/home"
 	"github.com/prasanth-surya/Cinesphere/api/internal/library"
 	"github.com/prasanth-surya/Cinesphere/api/internal/profile"
 	"github.com/prasanth-surya/Cinesphere/api/internal/suggest"
@@ -36,12 +37,14 @@ func main() {
 	mux := http.NewServeMux()
 	authSvc := auth.New(pool)
 	authSvc.Routes(mux, !cfg.Dev)
-	cat := catalog.New(pool, tmdb.New(cfg.TMDBKey)).WithCountry(cfg.Country)
+	client := tmdb.New(cfg.TMDBKey)
+	cat := catalog.New(pool, client).WithCountry(cfg.Country)
 	cat.Routes(mux)
 	prof := profile.New(pool, authSvc)
 	prof.Routes(mux)
 	library.New(pool, authSvc, cat).Routes(mux)
 	suggest.New(pool, authSvc, cat, prof).Routes(mux)
+	home.New(pool, authSvc, cat, prof, client, cfg.Country).Routes(mux)
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(map[string]string{"status": "ok"})

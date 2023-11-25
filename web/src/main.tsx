@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createBrowserRouter, RouterProvider } from 'react-router-dom'
 import { App } from './App'
 import { Browse } from './pages/Browse'
+import { Home } from './pages/Home'
 import { SignIn, SignUp } from './pages/Auth'
 import { TitlePage } from './pages/TitlePage'
 import { Watchlist } from './pages/Watchlist'
@@ -21,7 +22,8 @@ const router = createBrowserRouter([
     path: '/',
     element: <App />,
     children: [
-      { index: true, element: <Browse /> },
+      { index: true, element: <Home /> },
+      { path: 'discover', element: <Browse /> },
       { path: 'sign-in', element: <SignIn /> },
       { path: 'sign-up', element: <SignUp /> },
       { path: 'title/:kind/:id', element: <TitlePage /> },

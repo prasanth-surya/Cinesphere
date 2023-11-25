@@ -65,7 +65,7 @@ export function Suggest() {
           <button className="btn btn-ghost" onClick={() => ask.reset()}>
             Ask again
           </button>
-          <Link className="btn btn-ghost" to="/">
+          <Link className="btn btn-ghost" to="/discover">
             Browse instead
           </Link>
         </div>

@@ -21,7 +21,7 @@ export function Watchlist() {
       <div className="empty">
         <h1>Your watchlist is empty</h1>
         <p className="muted">
-          Find something on the <Link to="/">browse page</Link> and add it here.
+          Find something on the <Link to="/discover">discover page</Link> and add it here.
         </p>
       </div>
     )

@@ -14,8 +14,9 @@ export function App() {
         </Link>
         <nav className="nav">
           <NavLink to="/" end>
-            Browse
+            Home
           </NavLink>
+          <NavLink to="/discover">Discover</NavLink>
           {user && <NavLink to="/watchlist">Watchlist</NavLink>}
           {user && <NavLink to="/suggest">Tonight</NavLink>}
         </nav>
