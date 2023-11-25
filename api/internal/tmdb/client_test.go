@@ -96,7 +96,12 @@ func TestExtrasPicksTheUsefulParts(t *testing.T) {
 
 func TestExtrasForTV(t *testing.T) {
 	c := fake(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("append_to_response")[:17] != "aggregate_credits" {
+			t.Errorf("tv should ask for aggregate credits: %s", r.URL.Query().Get("append_to_response"))
+		}
 		w.Write([]byte(`{"id":4,"name":"Show","episode_run_time":[45],"status":"Ended","number_of_episodes":20,"last_air_date":"2020-01-01",
+		 "created_by":[{"id":9,"name":"Maker"}],
+		 "aggregate_credits":{"cast":[{"id":1,"name":"Ana","roles":[{"character":"Jo"}]},{"id":2,"name":"Bo","roles":[]}],"crew":[{"id":3,"name":"Cy","jobs":[{"job":"Writer"},{"job":"Gaffer"}]}]},
 		 "seasons":[{"season_number":0,"name":"Specials"},{"season_number":1,"name":"Season 1","episode_count":10}],
 		 "content_ratings":{"results":[{"iso_3166_1":"IN","rating":"16+"}]}}`))
 	})
@@ -106,5 +111,8 @@ func TestExtrasForTV(t *testing.T) {
 	}
 	if e.Runtime != 45 || e.EpisodeCount != 20 || len(e.Seasons) != 1 || e.Seasons[0].Number != 1 || e.Certification != "16+" {
 		t.Errorf("extras %+v", e)
+	}
+	if len(e.Cast) != 2 || e.Cast[0].Role != "Jo" || len(e.Crew) != 2 || e.Crew[0].Role != "Creator" || e.Crew[1].Role != "Writer" {
+		t.Errorf("credits %+v %+v", e.Cast, e.Crew)
 	}
 }

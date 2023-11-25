@@ -307,7 +307,13 @@ type Extras struct {
 // Details with everything appended in one request.
 func (c *Client) Extras(ctx context.Context, kind string, id int, country string) (Extras, error) {
 	q := url.Values{}
-	q.Set("append_to_response", "credits,videos,recommendations,watch/providers,release_dates,content_ratings")
+	credits := "credits"
+	if kind == "tv" {
+		// A show's plain credits list only a few names; the aggregate one
+		// covers every season.
+		credits = "aggregate_credits"
+	}
+	q.Set("append_to_response", credits+",videos,recommendations,watch/providers,release_dates,content_ratings")
 	var raw struct {
 		Runtime        int      `json:"runtime"`
 		EpisodeRunTime []int    `json:"episode_run_time"`
@@ -319,20 +325,30 @@ func (c *Client) Extras(ctx context.Context, kind string, id int, country string
 		Companies      []struct {
 			Name string `json:"name"`
 		} `json:"production_companies"`
-		Credits struct {
+		Credits          rawCredits `json:"credits"`
+		AggregateCredits struct {
 			Cast []struct {
 				ID          int    `json:"id"`
 				Name        string `json:"name"`
-				Character   string `json:"character"`
 				ProfilePath string `json:"profile_path"`
+				Roles       []struct {
+					Character string `json:"character"`
+				} `json:"roles"`
 			} `json:"cast"`
 			Crew []struct {
 				ID          int    `json:"id"`
 				Name        string `json:"name"`
-				Job         string `json:"job"`
 				ProfilePath string `json:"profile_path"`
+				Jobs        []struct {
+					Job string `json:"job"`
+				} `json:"jobs"`
 			} `json:"crew"`
-		} `json:"credits"`
+		} `json:"aggregate_credits"`
+		CreatedBy []struct {
+			ID          int    `json:"id"`
+			Name        string `json:"name"`
+			ProfilePath string `json:"profile_path"`
+		} `json:"created_by"`
 		Videos struct {
 			Results []Video `json:"results"`
 		} `json:"videos"`
@@ -371,15 +387,31 @@ func (c *Client) Extras(ctx context.Context, kind string, id int, country string
 	if e.Runtime == 0 && len(raw.EpisodeRunTime) > 0 {
 		e.Runtime = raw.EpisodeRunTime[0]
 	}
-	for i, p := range raw.Credits.Cast {
+	creds := raw.Credits
+	for _, p := range raw.AggregateCredits.Cast {
+		role := ""
+		if len(p.Roles) > 0 {
+			role = p.Roles[0].Character
+		}
+		creds.Cast = append(creds.Cast, rawCast{ID: p.ID, Name: p.Name, Character: role, ProfilePath: p.ProfilePath})
+	}
+	for _, p := range raw.AggregateCredits.Crew {
+		for _, j := range p.Jobs {
+			creds.Crew = append(creds.Crew, rawCrew{ID: p.ID, Name: p.Name, Job: j.Job, ProfilePath: p.ProfilePath})
+		}
+	}
+	for _, p := range raw.CreatedBy {
+		e.Crew = append(e.Crew, Person{ID: p.ID, Name: p.Name, Role: "Creator", ProfilePath: p.ProfilePath})
+	}
+	for i, p := range creds.Cast {
 		if i == 12 {
 			break
 		}
 		e.Cast = append(e.Cast, Person{ID: p.ID, Name: p.Name, Role: p.Character, ProfilePath: p.ProfilePath})
 	}
-	for _, p := range raw.Credits.Crew {
+	for _, p := range creds.Crew {
 		switch p.Job {
-		case "Director", "Writer", "Screenplay", "Story", "Creator", "Original Music Composer", "Director of Photography":
+		case "Director", "Writer", "Screenplay", "Story", "Original Music Composer", "Director of Photography":
 			e.Crew = append(e.Crew, Person{ID: p.ID, Name: p.Name, Role: p.Job, ProfilePath: p.ProfilePath})
 		}
 	}
@@ -422,6 +454,25 @@ func (c *Client) Extras(ctx context.Context, kind string, id int, country string
 		}
 	}
 	return e, nil
+}
+
+type rawCast struct {
+	ID          int    `json:"id"`
+	Name        string `json:"name"`
+	Character   string `json:"character"`
+	ProfilePath string `json:"profile_path"`
+}
+
+type rawCrew struct {
+	ID          int    `json:"id"`
+	Name        string `json:"name"`
+	Job         string `json:"job"`
+	ProfilePath string `json:"profile_path"`
+}
+
+type rawCredits struct {
+	Cast []rawCast `json:"cast"`
+	Crew []rawCrew `json:"crew"`
 }
 
 func (c *Client) SeasonEpisodes(ctx context.Context, id, season int) ([]Episode, error) {
