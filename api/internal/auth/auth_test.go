@@ -26,7 +26,7 @@ func testServer(t *testing.T) *httptest.Server {
 	if err := db.Migrate(ctx, pool); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := pool.Exec(ctx, `truncate users cascade`); err != nil {
+	if _, err := pool.Exec(ctx, `delete from users where email in ('ann@example.com', 'a@b.c')`); err != nil {
 		t.Fatal(err)
 	}
 	mux := http.NewServeMux()
