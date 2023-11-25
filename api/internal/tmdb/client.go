@@ -167,12 +167,17 @@ type DiscoverParams struct {
 	Year     int
 	SortBy   string // popularity.desc (default), vote_average.desc, primary_release_date.desc
 	Page     int
+	MinVotes int // vote_count.gte; 50 when zero
 }
 
 func (c *Client) Discover(ctx context.Context, kind string, p DiscoverParams) (Page, error) {
 	q := url.Values{}
 	q.Set("include_adult", "false")
-	q.Set("vote_count.gte", "50")
+	minVotes := p.MinVotes
+	if minVotes == 0 {
+		minVotes = 50
+	}
+	q.Set("vote_count.gte", fmt.Sprint(minVotes))
 	if len(p.Genres) > 0 {
 		q.Set("with_genres", joinInts(p.Genres, ","))
 	}

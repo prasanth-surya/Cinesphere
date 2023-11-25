@@ -260,11 +260,14 @@ func (s *Service) madeForYou(ctx context.Context, prof profile.Profile) ([]tmdb.
 	if prof.Reach == "hidden" {
 		sort = "vote_average.desc"
 	}
-	var all []scored
+	// One ranked list per language, then dealt out in turns, so a person
+	// who watches in two languages sees both near the top.
+	byLang := [][]tmdb.Title{}
 	seen := map[string]bool{}
-	for _, kind := range kinds {
-		for _, lang := range langs {
-			page, err := s.tmdb.Discover(ctx, kind, tmdb.DiscoverParams{Genres: pickGenres(prof.Genres, kind), Language: lang, SortBy: sort, Page: 1})
+	for _, lang := range langs {
+		var all []scored
+		for _, kind := range kinds {
+			page, err := s.tmdb.Discover(ctx, kind, tmdb.DiscoverParams{Genres: pickGenres(prof.Genres, kind), Language: lang, SortBy: sort, Page: 1, MinVotes: 200})
 			if err != nil {
 				return nil, err
 			}
@@ -276,8 +279,25 @@ func (s *Service) madeForYou(ctx context.Context, prof profile.Profile) ([]tmdb.
 				all = append(all, scored{t, score(t, prof)})
 			}
 		}
+		byLang = append(byLang, rank(all))
 	}
-	return rank(all), nil
+	return deal(byLang), nil
+}
+
+func deal(lists [][]tmdb.Title) []tmdb.Title {
+	out := []tmdb.Title{}
+	for i := 0; ; i++ {
+		added := false
+		for _, l := range lists {
+			if i < len(l) {
+				out = append(out, l[i])
+				added = true
+			}
+		}
+		if !added {
+			return out
+		}
+	}
 }
 
 func (s *Service) hiddenGems(ctx context.Context, prof profile.Profile) ([]tmdb.Title, error) {
@@ -285,20 +305,23 @@ func (s *Service) hiddenGems(ctx context.Context, prof profile.Profile) ([]tmdb.
 	if len(langs) == 0 {
 		langs = []string{""}
 	}
-	var all []scored
+	// Good but not famous, within the genres they like: a few hundred
+	// votes keeps out the odd concert film with nine votes and a 9.9.
+	byLang := [][]tmdb.Title{}
 	for _, lang := range langs {
-		page, err := s.tmdb.Discover(ctx, "movie", tmdb.DiscoverParams{Language: lang, SortBy: "vote_average.desc", Page: 1 + rand.Intn(2)})
+		var all []scored
+		page, err := s.tmdb.Discover(ctx, "movie", tmdb.DiscoverParams{Genres: pickGenres(prof.Genres, "movie"), Language: lang, SortBy: "vote_average.desc", Page: 1 + rand.Intn(2), MinVotes: 300})
 		if err != nil {
 			return nil, err
 		}
 		for _, t := range page.Results {
-			// Good but not famous: that is what a gem is here.
-			if t.VoteCount >= 50 && t.VoteCount <= 2000 && t.VoteAverage >= 7 {
+			if t.VoteCount <= 4000 && t.VoteAverage >= 7 && t.VoteAverage < 9 {
 				all = append(all, scored{t, score(t, prof)})
 			}
 		}
+		byLang = append(byLang, rank(all))
 	}
-	return rank(all), nil
+	return deal(byLang), nil
 }
 
 type scored struct {
