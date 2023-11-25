@@ -3,6 +3,7 @@ import { poster, year } from '../api'
 import { useUser } from '../auth'
 import { useExtras, useGenres, useLanguages, useTitle } from '../catalog'
 import { Star } from '../components/Star'
+import { AddToCollection } from '../components/AddToCollection'
 import { LogWatch } from '../components/LogWatch'
 import { ReviewBox } from '../components/ReviewBox'
 import { useWatchlist, useWatchlistActions } from '../library'
@@ -107,6 +108,7 @@ function Shelf({
         <LogWatch kind={kind} id={id} />
       </div>
       <ReviewBox kind={kind} id={id} />
+      <AddToCollection kind={kind} id={id} />
     </div>
   )
 }

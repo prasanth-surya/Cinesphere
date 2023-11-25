@@ -12,6 +12,8 @@ import { Onboarding } from './pages/Onboarding'
 import { Suggest } from './pages/Suggest'
 import { Settings } from './pages/Settings'
 import { Diary } from './pages/Diary'
+import { Collections } from './pages/Collections'
+import { CollectionPage } from './pages/CollectionPage'
 import './index.css'
 
 const queryClient = new QueryClient({
@@ -33,6 +35,8 @@ const router = createBrowserRouter([
       { path: 'suggest', element: <Suggest /> },
       { path: 'settings', element: <Settings /> },
       { path: 'diary', element: <Diary /> },
+      { path: 'collections', element: <Collections /> },
+      { path: 'collections/:id', element: <CollectionPage /> },
     ],
   },
 ])

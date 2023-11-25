@@ -1030,3 +1030,44 @@ textarea:focus {
   margin: 0.25rem 0 0;
   white-space: pre-wrap;
 }
+
+.add-to {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  align-items: flex-start;
+}
+
+.add-to-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg-raised);
+  min-width: 280px;
+}
+
+.collections,
+.collection-page {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.collection-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.item-tools {
+  display: flex;
+  gap: 0.3rem;
+}
+
+.item-tools .chip:disabled {
+  opacity: 0.4;
+  cursor: default;
+}

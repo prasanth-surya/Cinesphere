@@ -9,6 +9,7 @@ import (
 
 	"github.com/prasanth-surya/Cinesphere/api/internal/auth"
 	"github.com/prasanth-surya/Cinesphere/api/internal/catalog"
+	"github.com/prasanth-surya/Cinesphere/api/internal/collections"
 	"github.com/prasanth-surya/Cinesphere/api/internal/config"
 	"github.com/prasanth-surya/Cinesphere/api/internal/db"
 	"github.com/prasanth-surya/Cinesphere/api/internal/diary"
@@ -45,6 +46,7 @@ func main() {
 	prof.Routes(mux)
 	library.New(pool, authSvc, cat).Routes(mux)
 	diary.New(pool, authSvc, cat).Routes(mux)
+	collections.New(pool, authSvc, cat).Routes(mux)
 	suggest.New(pool, authSvc, cat, prof).Routes(mux)
 	home.New(pool, authSvc, cat, prof, client, cfg.Country).Routes(mux)
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
