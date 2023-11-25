@@ -267,7 +267,7 @@ func (s *Service) madeForYou(ctx context.Context, prof profile.Profile) ([]tmdb.
 	for _, lang := range langs {
 		var all []scored
 		for _, kind := range kinds {
-			page, err := s.tmdb.Discover(ctx, kind, tmdb.DiscoverParams{Genres: pickGenres(prof.Genres, kind), Language: lang, SortBy: sort, Page: 1, MinVotes: 200})
+			page, err := s.tmdb.Discover(ctx, kind, tmdb.DiscoverParams{Genres: pickGenres(prof.Genres, kind), Language: lang, SortBy: sort, Page: 1, MinVotes: 100})
 			if err != nil {
 				return nil, err
 			}
@@ -305,12 +305,13 @@ func (s *Service) hiddenGems(ctx context.Context, prof profile.Profile) ([]tmdb.
 	if len(langs) == 0 {
 		langs = []string{""}
 	}
-	// Good but not famous, within the genres they like: a few hundred
-	// votes keeps out the odd concert film with nine votes and a 9.9.
+	// Good but not famous, within the genres they like: a couple of hundred
+	// votes keeps out the odd concert film with nine votes and a 9.9, while
+	// still reaching smaller languages.
 	byLang := [][]tmdb.Title{}
 	for _, lang := range langs {
 		var all []scored
-		page, err := s.tmdb.Discover(ctx, "movie", tmdb.DiscoverParams{Genres: pickGenres(prof.Genres, "movie"), Language: lang, SortBy: "vote_average.desc", Page: 1 + rand.Intn(2), MinVotes: 300})
+		page, err := s.tmdb.Discover(ctx, "movie", tmdb.DiscoverParams{Genres: pickGenres(prof.Genres, "movie"), Language: lang, SortBy: "vote_average.desc", Page: 1 + rand.Intn(2), MinVotes: 150})
 		if err != nil {
 			return nil, err
 		}
