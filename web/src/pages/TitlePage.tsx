@@ -6,6 +6,7 @@ import { Star } from '../components/Star'
 import { AddToCollection } from '../components/AddToCollection'
 import { LogWatch } from '../components/LogWatch'
 import { ReviewBox } from '../components/ReviewBox'
+import { VerdictButtons } from '../components/VerdictButtons'
 import { useWatchlist, useWatchlistActions } from '../library'
 import { TitleExtras, TitleFacts } from './TitleExtras'
 
@@ -109,6 +110,7 @@ function Shelf({
       </div>
       <ReviewBox kind={kind} id={id} />
       <AddToCollection kind={kind} id={id} />
+      <VerdictButtons kind={kind} id={id} />
     </div>
   )
 }

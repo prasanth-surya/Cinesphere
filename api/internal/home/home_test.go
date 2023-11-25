@@ -13,6 +13,7 @@ import (
 	"github.com/prasanth-surya/Cinesphere/api/internal/auth"
 	"github.com/prasanth-surya/Cinesphere/api/internal/catalog"
 	"github.com/prasanth-surya/Cinesphere/api/internal/db"
+	"github.com/prasanth-surya/Cinesphere/api/internal/feedback"
 	"github.com/prasanth-surya/Cinesphere/api/internal/home"
 	"github.com/prasanth-surya/Cinesphere/api/internal/library"
 	"github.com/prasanth-surya/Cinesphere/api/internal/profile"
@@ -74,6 +75,7 @@ func setup(t *testing.T) (*httptest.Server, *http.Client, *[]string) {
 	a.Routes(mux, false)
 	p.Routes(mux)
 	library.New(pool, a, c).Routes(mux)
+	feedback.New(pool, a).Routes(mux)
 	home.New(pool, a, c, p, client, "IN").Routes(mux)
 	srv := httptest.NewServer(mux)
 	t.Cleanup(func() { srv.Close(); upstream.Close(); pool.Close() })
@@ -156,4 +158,17 @@ func mustReq(method, url, body string) *http.Request {
 	req, _ := http.NewRequest(method, url, strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	return req
+}
+
+func TestHiddenTitlesLeaveTheRows(t *testing.T) {
+	srv, c, _ := setup(t)
+	c.Do(mustReq(http.MethodPut, srv.URL+"/api/feedback/movie/101", `{"verdict":"hide"}`))
+	page := rows(t, c, srv.URL)
+	for _, r := range page.Rows {
+		for _, title := range r.Titles {
+			if title.Kind == "movie" && title.ID == 101 {
+				t.Fatal("a hidden title came back")
+			}
+		}
+	}
 }

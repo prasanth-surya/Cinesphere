@@ -14,6 +14,7 @@ import (
 
 	"github.com/prasanth-surya/Cinesphere/api/internal/auth"
 	"github.com/prasanth-surya/Cinesphere/api/internal/catalog"
+	"github.com/prasanth-surya/Cinesphere/api/internal/feedback"
 	"github.com/prasanth-surya/Cinesphere/api/internal/httpx"
 	"github.com/prasanth-surya/Cinesphere/api/internal/profile"
 	"github.com/prasanth-surya/Cinesphere/api/internal/tmdb"
@@ -82,8 +83,10 @@ func (s *Service) Build(ctx context.Context, user *auth.User) (Page, error) {
 		}
 	}
 	seen := map[string]bool{}
+	turnedDown := map[string]bool{}
 	if user != nil {
 		seen = s.seen(ctx, user.ID)
+		turnedDown = feedback.TurnedDown(ctx, s.db, user.ID)
 	}
 	avoid := map[int]bool{}
 	for _, g := range prof.AvoidGenres {
@@ -92,7 +95,9 @@ func (s *Service) Build(ctx context.Context, user *auth.User) (Page, error) {
 	keep := func(titles []tmdb.Title, skipSeen bool) []tmdb.Title {
 		out := []tmdb.Title{}
 		for _, t := range titles {
-			if skipSeen && seen[key(t)] {
+			// Watched things stay off the discovery rows only; something
+			// turned down stays off every row.
+			if turnedDown[key(t)] || (skipSeen && seen[key(t)]) {
 				continue
 			}
 			bad := false

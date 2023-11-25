@@ -4,6 +4,7 @@ import { api, poster, year, type Title } from '../api'
 import { useUser } from '../auth'
 import { Row } from '../components/Row'
 import { TitleCard } from '../components/TitleCard'
+import { useGiveVerdict } from '../feedback'
 import { useProfile } from '../profile'
 
 interface HomePage {
@@ -14,6 +15,7 @@ interface HomePage {
 export function Home() {
   const { data: user } = useUser()
   const profile = useProfile(!!user)
+  const give = useGiveVerdict()
   const home = useQuery({
     queryKey: ['home', user?.id ?? 'anon'],
     queryFn: () => api.get<HomePage>('/api/home'),
@@ -67,8 +69,13 @@ export function Home() {
       {rows.map((r) => (
         <Row key={r.key} title={r.title} reason={r.reason}>
           {r.titles.map((t) => (
-            <div key={`${t.kind}-${t.id}`} className="card-slot">
+            <div key={`${t.kind}-${t.id}`} className="card-slot hideable">
               <TitleCard title={t} />
+              {user && !['watchlist', 'recent'].includes(r.key) && (
+                <button className="hide-card" title="Not interested" aria-label={`Hide ${t.title}`} onClick={() => give.mutate({ kind: t.kind, id: t.id, verdict: 'hide' })}>
+                  ×
+                </button>
+              )}
             </div>
           ))}
         </Row>

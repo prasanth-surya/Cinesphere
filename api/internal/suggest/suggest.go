@@ -15,6 +15,7 @@ import (
 
 	"github.com/prasanth-surya/Cinesphere/api/internal/auth"
 	"github.com/prasanth-surya/Cinesphere/api/internal/catalog"
+	"github.com/prasanth-surya/Cinesphere/api/internal/feedback"
 	"github.com/prasanth-surya/Cinesphere/api/internal/httpx"
 	"github.com/prasanth-surya/Cinesphere/api/internal/profile"
 	"github.com/prasanth-surya/Cinesphere/api/internal/tmdb"
@@ -172,7 +173,7 @@ func (s *Service) dropSeen(ctx context.Context, userID int64, in []scored) []sco
 		return in
 	}
 	defer rows.Close()
-	skip := map[string]bool{}
+	skip := feedback.TurnedDown(ctx, s.db, userID)
 	for rows.Next() {
 		var kind string
 		var id int
