@@ -159,6 +159,10 @@ func (s *Service) Build(ctx context.Context, user *auth.User) (Page, error) {
 	}
 
 	if user != nil {
+		if cont := s.shelf(ctx, user.ID, "continue"); len(cont) > 0 {
+			// Up front: what they are in the middle of.
+			page.Rows = append([]Row{{Key: "continue", Title: "Continue watching", Titles: cont}}, page.Rows...)
+		}
 		if wl := s.shelf(ctx, user.ID, "watchlist"); len(wl) > 0 {
 			page.Rows = append(page.Rows, Row{Key: "watchlist", Title: "Your watchlist", Titles: wl})
 		}
@@ -217,8 +221,11 @@ func (s *Service) seen(ctx context.Context, userID int64) map[string]bool {
 
 func (s *Service) shelf(ctx context.Context, userID int64, which string) []tmdb.Title {
 	query := `select kind, tmdb_id from watchlist where user_id = $1 and watched_at is null order by added_at desc limit 14`
-	if which == "recent" {
+	switch which {
+	case "recent":
 		query = `select kind, tmdb_id from watchlist where user_id = $1 and watched_at is not null order by watched_at desc limit 14`
+	case "continue":
+		query = `select 'tv', tmdb_id from show_status where user_id = $1 and status = 'watching' order by updated_at desc limit 14`
 	}
 	rows, err := s.db.Query(ctx, query, userID)
 	if err != nil {

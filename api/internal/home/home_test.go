@@ -13,6 +13,7 @@ import (
 	"github.com/prasanth-surya/Cinesphere/api/internal/auth"
 	"github.com/prasanth-surya/Cinesphere/api/internal/catalog"
 	"github.com/prasanth-surya/Cinesphere/api/internal/db"
+	"github.com/prasanth-surya/Cinesphere/api/internal/diary"
 	"github.com/prasanth-surya/Cinesphere/api/internal/feedback"
 	"github.com/prasanth-surya/Cinesphere/api/internal/home"
 	"github.com/prasanth-surya/Cinesphere/api/internal/library"
@@ -58,6 +59,8 @@ func setup(t *testing.T) (*httptest.Server, *http.Client, *[]string) {
 			w.Write([]byte(titles("M", 6, "te", 18, 500)))
 		case r.URL.Path == "/discover/tv":
 			w.Write([]byte(titles("S", 5, "te", 18, 500)))
+		case r.URL.Path == "/tv/9002":
+			w.Write([]byte(`{"id":9002,"name":"Ongoing","poster_path":"/p.jpg","genres":[]}`))
 		case r.URL.Path == "/movie/9001":
 			// An id no other test package caches in the shared titles table.
 			w.Write([]byte(`{"id":9001,"title":"Loved","poster_path":"/p.jpg","genres":[]}`))
@@ -76,6 +79,7 @@ func setup(t *testing.T) (*httptest.Server, *http.Client, *[]string) {
 	p.Routes(mux)
 	library.New(pool, a, c).Routes(mux)
 	feedback.New(pool, a).Routes(mux)
+	diary.New(pool, a, c).Routes(mux)
 	home.New(pool, a, c, p, client, "IN").Routes(mux)
 	srv := httptest.NewServer(mux)
 	t.Cleanup(func() { srv.Close(); upstream.Close(); pool.Close() })
@@ -170,5 +174,14 @@ func TestHiddenTitlesLeaveTheRows(t *testing.T) {
 				t.Fatal("a hidden title came back")
 			}
 		}
+	}
+}
+
+func TestContinueWatchingComesFirst(t *testing.T) {
+	srv, c, _ := setup(t)
+	c.Do(mustReq(http.MethodPut, srv.URL+"/api/shows/9002/episodes", `{"episodes":[[1,1]],"watched":true}`))
+	page := rows(t, c, srv.URL)
+	if len(page.Rows) == 0 || page.Rows[0].Key != "continue" || page.Rows[0].Titles[0].Title != "Ongoing" {
+		t.Fatalf("rows %v", keys(page))
 	}
 }
