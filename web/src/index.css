@@ -961,3 +961,72 @@ textarea:focus {
     font-size: 1.4rem;
   }
 }
+
+.log-watch {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  width: 100%;
+  max-width: 480px;
+  padding: 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg-raised);
+}
+
+.log-watch label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.review-box {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.review-text {
+  margin: 0;
+  max-width: 60ch;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+
+.episode-check {
+  width: 18px;
+  height: 18px;
+  margin-top: 0.2rem;
+  accent-color: var(--accent);
+  flex-shrink: 0;
+}
+
+.episode.seen .episode-text {
+  opacity: 0.6;
+}
+
+.season-tools {
+  justify-content: flex-end;
+}
+
+.diary {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.diary-month h2 {
+  margin-bottom: 0.6rem;
+}
+
+.diary-day {
+  width: 56px;
+  flex-shrink: 0;
+}
+
+.row-text .note {
+  margin: 0.25rem 0 0;
+  white-space: pre-wrap;
+}

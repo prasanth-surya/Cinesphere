@@ -3,8 +3,9 @@ import { poster, year } from '../api'
 import { useUser } from '../auth'
 import { useExtras, useGenres, useLanguages, useTitle } from '../catalog'
 import { Star } from '../components/Star'
-import { Stars } from '../components/Stars'
-import { useRate, useRatings, useWatchlist, useWatchlistActions } from '../library'
+import { LogWatch } from '../components/LogWatch'
+import { ReviewBox } from '../components/ReviewBox'
+import { useWatchlist, useWatchlistActions } from '../library'
 import { TitleExtras, TitleFacts } from './TitleExtras'
 
 export function TitlePage() {
@@ -15,9 +16,7 @@ export function TitlePage() {
   const extras = useExtras(kind, id)
   const { data: user } = useUser()
   const watchlist = useWatchlist(!!user)
-  const ratings = useRatings(!!user)
   const { add, remove, watched } = useWatchlistActions()
-  const { rate, unrate } = useRate()
 
   if (title.isPending) return <p className="muted">Loading…</p>
   if (title.isError || !title.data) return <p className="error">That title could not be found.</p>
@@ -53,13 +52,12 @@ export function TitlePage() {
           <p className="overview">{t.overview || 'No description yet.'}</p>
           {user ? (
             <Shelf
+              kind={t.kind}
+              id={t.id}
               entry={watchlist.data?.find((e) => e.kind === t.kind && e.id === t.id)}
-              rating={ratings.data?.find((r) => r.kind === t.kind && r.tmdb_id === t.id)}
               onAdd={() => add.mutate({ kind: t.kind, id: t.id })}
               onRemove={() => remove.mutate({ kind: t.kind, id: t.id })}
               onWatched={(w) => watched.mutate({ kind: t.kind, id: t.id, watched: w })}
-              onRate={(stars) => rate.mutate({ kind: t.kind, id: t.id, stars })}
-              onUnrate={() => unrate.mutate({ kind: t.kind, id: t.id })}
             />
           ) : (
             <p className="muted">
@@ -74,21 +72,19 @@ export function TitlePage() {
 }
 
 function Shelf({
+  kind,
+  id,
   entry,
-  rating,
   onAdd,
   onRemove,
   onWatched,
-  onRate,
-  onUnrate,
 }: {
+  kind: string
+  id: number
   entry?: { watched_at: string | null }
-  rating?: { stars: number }
   onAdd: () => void
   onRemove: () => void
   onWatched: (watched: boolean) => void
-  onRate: (stars: number) => void
-  onUnrate: () => void
 }) {
   return (
     <div className="shelf">
@@ -104,19 +100,13 @@ function Shelf({
             </label>
           </>
         ) : (
-          <button className="btn" onClick={onAdd}>
+          <button className="btn btn-ghost" onClick={onAdd}>
             + Watchlist
           </button>
         )}
+        <LogWatch kind={kind} id={id} />
       </div>
-      <div className="shelf-row">
-        <Stars value={rating?.stars ?? 0} onChange={onRate} />
-        {rating && (
-          <button className="btn btn-ghost small" onClick={onUnrate}>
-            Clear rating
-          </button>
-        )}
-      </div>
+      <ReviewBox kind={kind} id={id} />
     </div>
   )
 }

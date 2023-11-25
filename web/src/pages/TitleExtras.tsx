@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { poster, year, type Title } from '../api'
 import { useEpisodes, useExtras, type Extras, type Person } from '../catalog'
 import { Row } from '../components/Row'
+import { useUser } from '../auth'
+import { useProgress, useProgressActions } from '../diary'
 import { TitleCard } from '../components/TitleCard'
 
 const minutes = (m: number) => (m >= 60 ? `${Math.floor(m / 60)}h ${m % 60 ? `${m % 60}m` : ''}`.trim() : `${m}m`)
@@ -123,12 +125,37 @@ export function TitleExtras({ t }: { t: Title }) {
   )
 }
 
+const statusLabels: Record<string, string> = { watching: 'Watching', paused: 'Paused', completed: 'Completed', dropped: 'Dropped' }
+
 function Seasons({ id, seasons }: { id: string; seasons: Extras['seasons'] }) {
   const [open, setOpen] = useState<number | null>(null)
   const episodes = useEpisodes(id, open)
+  const { data: user } = useUser()
+  const progress = useProgress(Number(id), !!user)
+  const actions = useProgressActions(Number(id))
+  const watched = new Set((progress.data?.watched ?? []).map(([s, e]) => `${s}:${e}`))
+  const seen = (season: number, ep: number) => watched.has(`${season}:${ep}`)
+  const total = seasons.reduce((n, s) => n + s.episode_count, 0)
   return (
     <section className="row-section">
-      <h2>Seasons</h2>
+      <div className="row-head">
+        <h2>Seasons</h2>
+        {user && progress.data && watched.size > 0 && (
+          <span className="muted small">
+            {watched.size} of {total} episodes watched
+            {progress.data.status && ` · ${statusLabels[progress.data.status]}`}
+          </span>
+        )}
+      </div>
+      {user && (
+        <div className="chips" style={{ marginBottom: '0.75rem' }}>
+          {Object.entries(statusLabels).map(([k, v]) => (
+            <button key={k} className={`chip ${progress.data?.status === k ? 'on' : ''}`} onClick={() => actions.status.mutate(k)}>
+              {v}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="seasons">
         {seasons.map((s) => (
           <div key={s.season_number} className={`season ${open === s.season_number ? 'open' : ''}`}>
@@ -141,8 +168,27 @@ function Seasons({ id, seasons }: { id: string; seasons: Extras['seasons'] }) {
             {open === s.season_number && (
               <div className="episodes">
                 {episodes.isPending && <p className="muted small">Loading…</p>}
+                {user && episodes.data && episodes.data.length > 0 && (
+                  <div className="episode season-tools">
+                    <button
+                      className="btn btn-ghost small"
+                      onClick={() => actions.episodes.mutate({ episodes: episodes.data!.map((ep) => [s.season_number, ep.episode_number]), watched: true })}
+                    >
+                      Mark season watched
+                    </button>
+                  </div>
+                )}
                 {episodes.data?.map((ep) => (
-                  <div key={ep.episode_number} className="episode">
+                  <div key={ep.episode_number} className={`episode ${seen(s.season_number, ep.episode_number) ? 'seen' : ''}`}>
+                    {user && (
+                      <input
+                        type="checkbox"
+                        className="episode-check"
+                        aria-label={`Watched ${ep.episode_number}. ${ep.name}`}
+                        checked={seen(s.season_number, ep.episode_number)}
+                        onChange={(e) => actions.episodes.mutate({ episodes: [[s.season_number, ep.episode_number]], watched: e.target.checked })}
+                      />
+                    )}
                     <div className="still">{ep.still_path && <img src={poster(ep.still_path, 'w300')} alt="" loading="lazy" />}</div>
                     <div className="episode-text">
                       <span className="title-name">
