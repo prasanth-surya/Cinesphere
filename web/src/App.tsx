@@ -22,7 +22,9 @@ export function App() {
         <div className="account">
           {isPending ? null : user ? (
             <>
-              <span className="muted">{user.name}</span>
+              <NavLink to="/settings" className="muted">
+                {user.name}
+              </NavLink>
               <button
                 className="btn btn-ghost"
                 onClick={async () => {

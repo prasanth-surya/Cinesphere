@@ -9,6 +9,7 @@ import { TitlePage } from './pages/TitlePage'
 import { Watchlist } from './pages/Watchlist'
 import { Onboarding } from './pages/Onboarding'
 import { Suggest } from './pages/Suggest'
+import { Settings } from './pages/Settings'
 import './index.css'
 
 const queryClient = new QueryClient({
@@ -27,6 +28,7 @@ const router = createBrowserRouter([
       { path: 'watchlist', element: <Watchlist /> },
       { path: 'onboarding', element: <Onboarding /> },
       { path: 'suggest', element: <Suggest /> },
+      { path: 'settings', element: <Settings /> },
     ],
   },
 ])

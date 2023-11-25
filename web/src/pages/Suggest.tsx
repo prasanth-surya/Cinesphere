@@ -4,7 +4,7 @@ import { Link, Navigate } from 'react-router-dom'
 import { api, type Title } from '../api'
 import { useUser } from '../auth'
 import { TitleCard } from '../components/TitleCard'
-import { useProfile } from './Onboarding'
+import { label, useProfile } from '../profile'
 
 interface Suggestion {
   id: number
@@ -13,21 +13,8 @@ interface Suggestion {
   picks: (Title & { why: string })[]
 }
 
-const moodLabels: Record<string, string> = {
-  light: 'Light and easy',
-  thrilling: 'Thrilling',
-  emotional: 'Emotional',
-  thoughtful: 'Thoughtful',
-  scary: 'Scary',
-  romantic: 'Romantic',
-  funny: 'Funny',
-}
-const timeLabels: Record<string, string> = {
-  '30m': 'Half an hour',
-  '1h': 'About an hour',
-  '2h': 'A couple of hours',
-  binge: 'All night',
-}
+const moodLabels = (v: string) => label('moods', v)
+const timeLabels = (v: string) => (v === 'binge' ? 'All night' : label('time', v))
 const companyLabels: Record<string, string> = {
   alone: 'Just me',
   partner: 'With my partner',
@@ -60,7 +47,7 @@ export function Suggest() {
       <div>
         <h1>For tonight</h1>
         <p className="muted">
-          {moodLabels[s.answers.mood]}, {timeLabels[s.answers.time]?.toLowerCase()}, {companyLabels[s.answers.company]?.toLowerCase()}.
+          {moodLabels(s.answers.mood)}, {timeLabels(s.answers.time).toLowerCase()}, {companyLabels[s.answers.company]?.toLowerCase()}.
         </p>
         {s.picks.length === 0 ? (
           <p className="muted">Nothing fits that well tonight. Try a different mood.</p>
@@ -86,13 +73,13 @@ export function Suggest() {
     )
   }
 
-  const group = (title: string, key: 'mood' | 'time' | 'company', options: string[], labels: Record<string, string>) => (
+  const group = (title: string, key: 'mood' | 'time' | 'company', options: string[], labelOf: (v: string) => string) => (
     <section className="question">
       <h2>{title}</h2>
       <div className="chips">
         {options.map((o) => (
           <button key={o} className={`chip ${answers[key] === o ? 'on' : ''}`} onClick={() => setAnswers({ ...answers, [key]: o })}>
-            {labels[o] ?? o}
+            {labelOf(o)}
           </button>
         ))}
       </div>
@@ -105,7 +92,7 @@ export function Suggest() {
       <p className="muted">Three quick questions and you'll get a few picks.</p>
       {group('How are you feeling?', 'mood', q.moods, moodLabels)}
       {group('How much time do you have?', 'time', q.time, timeLabels)}
-      {group('Who is watching?', 'company', q.company, companyLabels)}
+      {group('Who is watching?', 'company', q.company, (v) => companyLabels[v] ?? v)}
       {ask.isError && <p className="error">Could not find anything right now. Try again.</p>}
       <div className="onboarding-actions">
         <button className="btn" disabled={!ready || ask.isPending} onClick={() => ask.mutate(answers)}>
