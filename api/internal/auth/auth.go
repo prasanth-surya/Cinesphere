@@ -113,3 +113,24 @@ func (s *Service) startSession(ctx context.Context, userID int64) (string, error
 		token, userID, time.Now().Add(sessionTTL))
 	return token, err
 }
+
+func (s *Service) Rename(ctx context.Context, userID int64, name string) (User, error) {
+	var u User
+	err := s.db.QueryRow(ctx, `update users set name = $2 where id = $1 returning id, email, name, created_at`, userID, strings.TrimSpace(name)).
+		Scan(&u.ID, &u.Email, &u.Name, &u.CreatedAt)
+	return u, err
+}
+
+// DeleteAccount removes the person and, through the foreign keys, everything
+// they wrote.
+func (s *Service) DeleteAccount(ctx context.Context, userID int64, password string) error {
+	var hash string
+	if err := s.db.QueryRow(ctx, `select password_hash from users where id = $1`, userID).Scan(&hash); err != nil {
+		return err
+	}
+	if bcrypt.CompareHashAndPassword([]byte(hash), []byte(password)) != nil {
+		return ErrBadLogin
+	}
+	_, err := s.db.Exec(ctx, `delete from users where id = $1`, userID)
+	return err
+}

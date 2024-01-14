@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/prasanth-surya/Cinesphere/api/internal/httpx"
@@ -18,6 +19,47 @@ func (s *Service) Routes(mux *http.ServeMux, secure bool) {
 	mux.HandleFunc("POST /api/auth/login", s.handleLogin(secure))
 	mux.HandleFunc("POST /api/auth/logout", s.handleLogout(secure))
 	mux.HandleFunc("GET /api/auth/me", s.Require(s.handleMe))
+	mux.HandleFunc("PUT /api/auth/me", s.Require(s.handleRename))
+	mux.HandleFunc("DELETE /api/auth/me", s.Require(s.handleDelete(secure)))
+}
+
+func (s *Service) handleRename(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Name string `json:"name"`
+	}
+	if err := httpx.Decode(r, &in); err != nil || strings.TrimSpace(in.Name) == "" || len(in.Name) > 80 {
+		httpx.Error(w, http.StatusBadRequest, "a name up to 80 characters is required")
+		return
+	}
+	u, err := s.Rename(r.Context(), UserFrom(r.Context()).ID, in.Name)
+	if err != nil {
+		httpx.Error(w, http.StatusInternalServerError, "could not save the name")
+		return
+	}
+	httpx.JSON(w, http.StatusOK, u)
+}
+
+func (s *Service) handleDelete(secure bool) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Password string `json:"password"`
+		}
+		if err := httpx.Decode(r, &in); err != nil {
+			httpx.Error(w, http.StatusBadRequest, "password is required")
+			return
+		}
+		err := s.DeleteAccount(r.Context(), UserFrom(r.Context()).ID, in.Password)
+		if errors.Is(err, ErrBadLogin) {
+			httpx.Error(w, http.StatusUnauthorized, "wrong password")
+			return
+		}
+		if err != nil {
+			httpx.Error(w, http.StatusInternalServerError, "could not delete the account")
+			return
+		}
+		http.SetCookie(w, &http.Cookie{Name: cookieName, Value: "", Path: "/", MaxAge: -1, HttpOnly: true, Secure: secure, SameSite: http.SameSiteLaxMode})
+		w.WriteHeader(http.StatusNoContent)
+	}
 }
 
 // Require wraps a handler so it only runs with a signed-in user in the context.

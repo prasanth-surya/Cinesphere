@@ -98,3 +98,35 @@ func TestRegisterRefusals(t *testing.T) {
 		t.Fatalf("taken email: got %d", res.StatusCode)
 	}
 }
+
+func TestRenameAndDelete(t *testing.T) {
+	srv := testServer(t)
+	c := &http.Client{Jar: newJar()}
+	post(t, c, srv.URL+"/api/auth/register", `{"email":"ann@example.com","name":"Ann","password":"secret-pass"}`)
+	req, _ := http.NewRequest(http.MethodPut, srv.URL+"/api/auth/me", strings.NewReader(`{"name":"  Annie "}`))
+	req.Header.Set("Content-Type", "application/json")
+	res, err := c.Do(req)
+	if err != nil || res.StatusCode != http.StatusOK {
+		t.Fatalf("rename: %v %v", err, res.StatusCode)
+	}
+	res.Body.Close()
+	del := func(body string) int {
+		req, _ := http.NewRequest(http.MethodDelete, srv.URL+"/api/auth/me", strings.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		res, err := c.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		return res.StatusCode
+	}
+	if code := del(`{"password":"wrong"}`); code != http.StatusUnauthorized {
+		t.Fatalf("delete with wrong password: %d", code)
+	}
+	if code := del(`{"password":"secret-pass"}`); code != http.StatusNoContent {
+		t.Fatalf("delete: %d", code)
+	}
+	if res := post(t, c, srv.URL+"/api/auth/login", `{"email":"ann@example.com","password":"secret-pass"}`); res.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("login after delete: %d", res.StatusCode)
+	}
+}

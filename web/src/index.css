@@ -114,6 +114,15 @@ h2 {
   .nav {
     order: 3;
     width: 100%;
+    overflow-x: auto;
+    white-space: nowrap;
+    scrollbar-width: none;
+    margin: 0 -1rem;
+    padding: 0 1rem;
+  }
+
+  .nav::-webkit-scrollbar {
+    display: none;
   }
 
   .account .muted {
@@ -1201,4 +1210,23 @@ textarea:focus {
 
 .hide-card:hover {
   background: var(--accent);
+}
+
+.account-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+label.inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.btn.danger {
+  background: var(--danger);
+  color: #1a0505;
 }

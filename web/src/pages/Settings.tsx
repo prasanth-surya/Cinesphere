@@ -1,5 +1,7 @@
-import { useState } from 'react'
-import { Navigate } from 'react-router-dom'
+import { useState, type FormEvent } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { Navigate, useNavigate } from 'react-router-dom'
+import { api, ApiError } from '../api'
 import { useUser } from '../auth'
 import { featuredLanguages, orderLanguages, useGenres, useLanguages } from '../catalog'
 import { Chips } from '../components/Chips'
@@ -41,9 +43,8 @@ export function Settings() {
   return (
     <div className="settings">
       <h1>Your taste</h1>
-      <p className="muted">
-        Signed in as {user.name} ({user.email}). Change anything here and the picks follow.
-      </p>
+      <p className="muted">Change anything here and the picks follow.</p>
+      <Account name={user.name} email={user.email} />
       <section className="card">
         <h2>Languages</h2>
         <Chips options={(allLanguages ? orderLanguages(languages.data) : featuredLanguages(languages.data, p.languages)).map((l) => l.iso_639_1)} value={p.languages} onChange={(languages) => set({ languages })} labelOf={langName} />
@@ -108,5 +109,73 @@ export function Settings() {
         </button>
       </div>
     </div>
+  )
+}
+
+function Account({ name, email }: { name: string; email: string }) {
+  const qc = useQueryClient()
+  const navigate = useNavigate()
+  const [saved, setSaved] = useState(false)
+  const [error, setError] = useState('')
+  const [deleting, setDeleting] = useState(false)
+  const rename = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault()
+    const next = (new FormData(e.currentTarget).get('name') as string).trim()
+    if (!next) return
+    try {
+      const u = await api.put('/api/auth/me', { name: next })
+      qc.setQueryData(['me'], u)
+      setSaved(true)
+      setError('')
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Could not save')
+    }
+  }
+  const destroy = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault()
+    const password = new FormData(e.currentTarget).get('password') as string
+    try {
+      await api.del('/api/auth/me', { password })
+      qc.clear()
+      navigate('/')
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Could not delete')
+    }
+  }
+  return (
+    <section className="card account-card">
+      <h2>Account</h2>
+      <form className="shelf-row" onSubmit={rename}>
+        <label className="inline">
+          Name
+          <input name="name" defaultValue={name} maxLength={80} required />
+        </label>
+        <button className="btn btn-ghost small">Save name</button>
+        {saved && <span className="muted small">Saved.</span>}
+      </form>
+      <p className="muted small">{email}</p>
+      {error && <p className="error">{error}</p>}
+      {deleting ? (
+        <form className="log-watch" onSubmit={destroy}>
+          <p className="muted small" style={{ margin: 0 }}>
+            This removes your account, diary, watchlist, ratings and collections. Type your password to confirm.
+          </p>
+          <label>
+            Password
+            <input name="password" type="password" autoComplete="current-password" required />
+          </label>
+          <div className="shelf-row">
+            <button className="btn danger">Delete my account</button>
+            <button type="button" className="btn btn-ghost" onClick={() => setDeleting(false)}>
+              Keep it
+            </button>
+          </div>
+        </form>
+      ) : (
+        <button className="btn btn-ghost small" onClick={() => setDeleting(true)}>
+          Delete account…
+        </button>
+      )}
+    </section>
   )
 }
