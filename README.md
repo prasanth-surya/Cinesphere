@@ -23,12 +23,13 @@ The web dev server proxies `/api` to the Go server.
 ## Tests
 
 ```sh
-cd api && TEST_DATABASE_URL='postgres://cinesphere:cinesphere@127.0.0.1:5434/cinesphere?sslmode=disable' go test -p 1 ./...
+cd api && TEST_DATABASE_URL='postgres://cinesphere:cinesphere@127.0.0.1:5434/cinesphere_test?sslmode=disable' go test -p 1 ./...
 cd web && pnpm build
 ```
 
-The API tests share the dev database and a fake TMDB, so no key is needed;
-`-p 1` keeps the packages from treading on each other's rows.
+The API tests use a database of their own (`cinesphere_test`, made by
+`make db`) and a fake TMDB, so no key is needed; `-p 1` keeps the packages
+from treading on each other's rows.
 
 ## Layout
 

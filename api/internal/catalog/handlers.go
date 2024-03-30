@@ -13,6 +13,9 @@ import (
 func (s *Service) Routes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/catalog/genres", s.handleGenres)
 	mux.HandleFunc("GET /api/catalog/languages", s.handleLanguages)
+	// People live under their own path: a {kind} route would swallow them.
+	mux.HandleFunc("GET /api/people/search", s.handlePeopleSearch)
+	mux.HandleFunc("GET /api/people/{id}", s.handlePerson)
 	mux.HandleFunc("GET /api/catalog/{kind}", s.handleBrowse)
 	mux.HandleFunc("GET /api/catalog/{kind}/search", s.handleSearch)
 	mux.HandleFunc("GET /api/catalog/{kind}/{id}", s.handleTitle)
@@ -155,4 +158,34 @@ func upstream(w http.ResponseWriter, err error) {
 func atoi(s string) int {
 	n, _ := strconv.Atoi(s)
 	return n
+}
+
+func (s *Service) handlePeopleSearch(w http.ResponseWriter, r *http.Request) {
+	query := strings.TrimSpace(r.URL.Query().Get("q"))
+	if query == "" {
+		httpx.Error(w, http.StatusBadRequest, "q is required")
+		return
+	}
+	people, err := s.tmdb.SearchPeople(r.Context(), query)
+	if err != nil {
+		upstream(w, err)
+		return
+	}
+	httpx.JSON(w, http.StatusOK, people)
+}
+
+func (s *Service) handlePerson(w http.ResponseWriter, r *http.Request) {
+	id := atoi(r.PathValue("id"))
+	if id <= 0 {
+		httpx.Error(w, http.StatusNotFound, "not found")
+		return
+	}
+	p, err := s.tmdb.Person(r.Context(), id)
+	if err != nil {
+		upstream(w, err)
+		return
+	}
+	s.remember(r.Context(), p.Cast)
+	s.remember(r.Context(), p.Crew)
+	httpx.JSON(w, http.StatusOK, p)
 }

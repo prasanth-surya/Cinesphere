@@ -10,5 +10,5 @@ web:
 	cd web && pnpm dev
 
 test:
-	cd api && TEST_DATABASE_URL='postgres://cinesphere:cinesphere@127.0.0.1:5434/cinesphere?sslmode=disable' go test -p 1 ./...
+	cd api && TEST_DATABASE_URL='postgres://cinesphere:cinesphere@127.0.0.1:5434/cinesphere_test?sslmode=disable' go test -p 1 ./...
 	cd web && pnpm build

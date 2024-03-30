@@ -32,6 +32,12 @@ func fakeTMDB(t *testing.T, hits *atomic.Int32) *httptest.Server {
 				return
 			}
 			w.Write([]byte(`{"id":5,"title":"Film","original_language":"te","genres":[{"id":28,"name":"Action"}]}`))
+		case "/search/movie":
+			w.Write([]byte(`{"page":1,"total_pages":0,"total_results":0,"results":[]}`))
+		case "/search/person":
+			w.Write([]byte(`{"results":[{"id":1,"name":"Someone","known_for_department":"Acting"}]}`))
+		case "/person/1":
+			w.Write([]byte(`{"id":1,"name":"Someone","combined_credits":{"cast":[{"id":5,"title":"Film","media_type":"movie","vote_count":100}],"crew":[]}}`))
 		case "/tv/7/season/2":
 			w.Write([]byte(`{"episodes":[{"episode_number":1,"name":"Pilot"}]}`))
 		default:
@@ -157,5 +163,20 @@ func TestExtrasAndEpisodes(t *testing.T) {
 	}
 	if code := get(t, srv.URL+"/api/catalog/tv/7/season/0", nil); code != 404 {
 		t.Fatalf("season 0: %d", code)
+	}
+}
+
+func TestPeopleRoutesDoNotClashWithKinds(t *testing.T) {
+	srv, _ := setup(t)
+	var people []tmdb.PersonHit
+	if code := get(t, srv.URL+"/api/people/search?q=some", &people); code != 200 || len(people) != 1 {
+		t.Fatalf("people search: %d %+v", code, people)
+	}
+	var person tmdb.PersonDetails
+	if code := get(t, srv.URL+"/api/people/1", &person); code != 200 || len(person.Cast) != 1 {
+		t.Fatalf("person: %d %+v", code, person)
+	}
+	if code := get(t, srv.URL+"/api/catalog/movie/search?q=x", nil); code != 200 {
+		t.Fatalf("title search still works: %d", code)
 	}
 }

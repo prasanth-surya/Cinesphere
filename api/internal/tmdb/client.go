@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"sort"
 	"time"
 )
 
@@ -551,4 +552,120 @@ func (c *Client) Recommendations(ctx context.Context, kind string, id int) (Page
 		return Page{}, err
 	}
 	return raw.page(kind), nil
+}
+
+type PersonHit struct {
+	ID          int     `json:"id"`
+	Name        string  `json:"name"`
+	KnownFor    string  `json:"known_for"` // department
+	ProfilePath string  `json:"profile_path"`
+	Popularity  float64 `json:"popularity"`
+}
+
+func (c *Client) SearchPeople(ctx context.Context, query string) ([]PersonHit, error) {
+	q := url.Values{}
+	q.Set("query", query)
+	q.Set("include_adult", "false")
+	var raw struct {
+		Results []struct {
+			ID                 int     `json:"id"`
+			Name               string  `json:"name"`
+			KnownForDepartment string  `json:"known_for_department"`
+			ProfilePath        string  `json:"profile_path"`
+			Popularity         float64 `json:"popularity"`
+		} `json:"results"`
+	}
+	if err := c.get(ctx, "/search/person", q, &raw); err != nil {
+		return nil, err
+	}
+	out := []PersonHit{}
+	for _, r := range raw.Results {
+		out = append(out, PersonHit{ID: r.ID, Name: r.Name, KnownFor: r.KnownForDepartment, ProfilePath: r.ProfilePath, Popularity: r.Popularity})
+	}
+	return out, nil
+}
+
+type PersonDetails struct {
+	ID           int     `json:"id"`
+	Name         string  `json:"name"`
+	Biography    string  `json:"biography"`
+	Birthday     string  `json:"birthday"`
+	Deathday     string  `json:"deathday"`
+	PlaceOfBirth string  `json:"place_of_birth"`
+	KnownFor     string  `json:"known_for"`
+	ProfilePath  string  `json:"profile_path"`
+	Cast         []Title `json:"cast"` // acted in, best known first
+	Crew         []Title `json:"crew"` // directed or wrote
+}
+
+func (c *Client) Person(ctx context.Context, id int) (PersonDetails, error) {
+	q := url.Values{}
+	q.Set("append_to_response", "combined_credits")
+	var raw struct {
+		ID                 int    `json:"id"`
+		Name               string `json:"name"`
+		Biography          string `json:"biography"`
+		Birthday           string `json:"birthday"`
+		Deathday           string `json:"deathday"`
+		PlaceOfBirth       string `json:"place_of_birth"`
+		KnownForDepartment string `json:"known_for_department"`
+		ProfilePath        string `json:"profile_path"`
+		CombinedCredits    struct {
+			Cast []struct {
+				rawTitle
+				MediaType string `json:"media_type"`
+			} `json:"cast"`
+			Crew []struct {
+				rawTitle
+				MediaType string `json:"media_type"`
+				Job       string `json:"job"`
+			} `json:"crew"`
+		} `json:"combined_credits"`
+	}
+	if err := c.get(ctx, fmt.Sprintf("/person/%d", id), q, &raw); err != nil {
+		return PersonDetails{}, err
+	}
+	p := PersonDetails{ID: raw.ID, Name: raw.Name, Biography: raw.Biography, Birthday: raw.Birthday, Deathday: raw.Deathday,
+		PlaceOfBirth: raw.PlaceOfBirth, KnownFor: raw.KnownForDepartment, ProfilePath: raw.ProfilePath, Cast: []Title{}, Crew: []Title{}}
+	seen := map[string]bool{}
+	for _, r := range raw.CombinedCredits.Cast {
+		if (r.MediaType != "movie" && r.MediaType != "tv") || r.VoteCount < 20 {
+			continue
+		}
+		t := r.rawTitle.title(r.MediaType)
+		k := t.Kind + ":" + fmt.Sprint(t.ID)
+		if seen[k] {
+			continue
+		}
+		seen[k] = true
+		p.Cast = append(p.Cast, t)
+	}
+	seen = map[string]bool{}
+	for _, r := range raw.CombinedCredits.Crew {
+		if (r.MediaType != "movie" && r.MediaType != "tv") || r.VoteCount < 20 {
+			continue
+		}
+		if r.Job != "Director" && r.Job != "Writer" && r.Job != "Screenplay" && r.Job != "Creator" {
+			continue
+		}
+		t := r.rawTitle.title(r.MediaType)
+		k := t.Kind + ":" + fmt.Sprint(t.ID)
+		if seen[k] {
+			continue
+		}
+		seen[k] = true
+		p.Crew = append(p.Crew, t)
+	}
+	byVotes := func(xs []Title) {
+		sort.SliceStable(xs, func(i, j int) bool { return xs[i].VoteCount > xs[j].VoteCount })
+	}
+	byVotes(p.Cast)
+	byVotes(p.Crew)
+	if len(p.Cast) > 40 {
+		p.Cast = p.Cast[:40]
+	}
+	if len(p.Crew) > 40 {
+		p.Crew = p.Crew[:40]
+	}
+	return p, nil
 }

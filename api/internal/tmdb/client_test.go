@@ -132,3 +132,18 @@ func TestTrendingKeepsOnlyMoviesAndShows(t *testing.T) {
 		t.Errorf("results %+v", page.Results)
 	}
 }
+
+func TestPersonKeepsKnownWorkOnly(t *testing.T) {
+	c := fake(t, func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte(`{"id":1,"name":"Nolan","known_for_department":"Directing","combined_credits":{
+		 "cast":[{"id":5,"title":"Cameo","media_type":"movie","vote_count":3}],
+		 "crew":[{"id":6,"title":"Big","media_type":"movie","job":"Director","vote_count":900},{"id":6,"title":"Big","media_type":"movie","job":"Writer","vote_count":900},{"id":7,"title":"Small","media_type":"movie","job":"Producer","vote_count":900},{"id":8,"name":"Show","media_type":"tv","job":"Creator","vote_count":50}]}}`))
+	})
+	p, err := c.Person(context.Background(), 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(p.Cast) != 0 || len(p.Crew) != 2 || p.Crew[0].Title != "Big" || p.Crew[1].Kind != "tv" {
+		t.Errorf("person %+v", p)
+	}
+}

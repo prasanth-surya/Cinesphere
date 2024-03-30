@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { poster, year, type Title } from '../api'
 import { useEpisodes, useExtras, type Extras, type Person } from '../catalog'
 import { Row } from '../components/Row'
@@ -37,7 +38,23 @@ export function TitleFacts({ t, extras }: { t: Title; extras: Extras | undefined
   )
 }
 
-const names = (people: Person[]) => Array.from(new Set(people.map((p) => p.name))).join(', ')
+const names = (people: Person[]) => {
+  const seen = new Set<number>()
+  const out: React.ReactNode[] = []
+  for (const p of people) {
+    if (seen.has(p.id)) continue
+    seen.add(p.id)
+    out.push(
+      <span key={p.id}>
+        {out.length > 0 && ', '}
+        <Link to={`/person/${p.id}`} className="link-quiet">
+          {p.name}
+        </Link>
+      </span>,
+    )
+  }
+  return out
+}
 
 export function TitleExtras({ t }: { t: Title }) {
   const extras = useExtras(t.kind, String(t.id))
@@ -101,11 +118,11 @@ export function TitleExtras({ t }: { t: Title }) {
       {e.cast.length > 0 && (
         <Row title="Cast">
           {e.cast.map((p) => (
-            <div key={p.id} className="person">
+            <Link key={p.id} to={`/person/${p.id}`} className="person">
               <div className="avatar">{p.profile_path ? <img src={poster(p.profile_path, 'w185')} alt="" /> : <span>{p.name[0]}</span>}</div>
               <span className="person-name">{p.name}</span>
               <span className="muted small">{p.role}</span>
-            </div>
+            </Link>
           ))}
         </Row>
       )}

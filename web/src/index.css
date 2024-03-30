@@ -83,11 +83,45 @@ h2 {
 }
 
 .account {
-  margin-left: auto;
   display: flex;
   align-items: center;
   gap: 0.75rem;
   flex-shrink: 0;
+}
+
+.topbar-search {
+  margin-left: auto;
+  flex: 0 1 260px;
+}
+
+.topbar-search input {
+  width: 100%;
+  padding: 0.4rem 0.7rem;
+  background: var(--bg);
+}
+
+.link-quiet:hover {
+  color: var(--accent);
+}
+
+.search-page {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.search-page .search {
+  max-width: 640px;
+}
+
+.person-page {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.person-page .title-body {
+  padding-top: 0;
 }
 
 .meta {
@@ -109,6 +143,11 @@ h2 {
     flex-wrap: wrap;
     gap: 0.5rem 1rem;
     padding: 0.6rem 1rem;
+  }
+
+  .topbar-search {
+    flex: 1;
+    margin-left: 0;
   }
 
   .nav {

@@ -1,10 +1,18 @@
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { useState, type FormEvent } from 'react'
 import { useSignOut, useUser } from './auth'
 
 export function App() {
   const { data: user, isPending } = useUser()
   const signOut = useSignOut()
   const navigate = useNavigate()
+  const [q, setQ] = useState('')
+  const search = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault()
+    if (!q.trim()) return
+    navigate(`/search?q=${encodeURIComponent(q.trim())}`)
+    setQ('')
+  }
 
   return (
     <div className="shell">
@@ -23,6 +31,9 @@ export function App() {
           {user && <NavLink to="/taste">Taste</NavLink>}
           {user && <NavLink to="/suggest">Tonight</NavLink>}
         </nav>
+        <form className="topbar-search" onSubmit={search} role="search">
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search" aria-label="Search" />
+        </form>
         <div className="account">
           {isPending ? null : user ? (
             <>
