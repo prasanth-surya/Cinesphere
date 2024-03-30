@@ -33,6 +33,11 @@ export interface BrowseFilters {
   genres: number[]
   language: string
   year: string
+  from: string
+  to: string
+  rating: string
+  runtime: string
+  hidden: boolean
   sort: 'popular' | 'rating' | 'newest'
   page: number
   q: string
@@ -47,6 +52,11 @@ export function useBrowse(f: BrowseFilters) {
     if (f.genres.length) params.set('genres', f.genres.join(','))
     if (f.language) params.set('language', f.language)
     if (f.year) params.set('year', f.year)
+    if (f.from) params.set('from', f.from)
+    if (f.to) params.set('to', f.to)
+    if (f.rating) params.set('rating', f.rating)
+    if (f.runtime && f.kind === 'movie') params.set('runtime', f.runtime)
+    if (f.hidden) params.set('reach', 'hidden')
     if (f.sort !== 'popular') params.set('sort', f.sort)
     if (f.page > 1) params.set('page', String(f.page))
   }

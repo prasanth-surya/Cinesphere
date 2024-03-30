@@ -10,6 +10,11 @@ function readFilters(sp: URLSearchParams): BrowseFilters {
     genres: (sp.get('genres') ?? '').split(',').map(Number).filter((n) => n > 0),
     language: sp.get('language') ?? '',
     year: sp.get('year') ?? '',
+    from: sp.get('from') ?? '',
+    to: sp.get('to') ?? '',
+    rating: sp.get('rating') ?? '',
+    runtime: sp.get('runtime') ?? '',
+    hidden: sp.get('hidden') === '1',
     sort: sort === 'rating' || sort === 'newest' ? sort : 'popular',
     page: Math.max(1, Number(sp.get('page') ?? 1)),
     q: sp.get('q') ?? '',
@@ -17,6 +22,10 @@ function readFilters(sp: URLSearchParams): BrowseFilters {
 }
 
 const years = Array.from({ length: 40 }, (_, i) => String(new Date().getFullYear() - i))
+const decades = Array.from({ length: 7 }, (_, i) => {
+  const start = 2020 - i * 10
+  return { key: `${start}-${start + 9}`, label: `${start}s` }
+})
 
 export function Browse() {
   const [sp, setSp] = useSearchParams()
@@ -33,9 +42,23 @@ export function Browse() {
     if (next.genres.length) out.set('genres', next.genres.join(','))
     if (next.language) out.set('language', next.language)
     if (next.year) out.set('year', next.year)
+    if (next.from) out.set('from', next.from)
+    if (next.to) out.set('to', next.to)
+    if (next.rating) out.set('rating', next.rating)
+    if (next.runtime) out.set('runtime', next.runtime)
+    if (next.hidden) out.set('hidden', '1')
     if (next.sort !== 'popular') out.set('sort', next.sort)
     if (next.page > 1) out.set('page', String(next.page))
     setSp(out)
+  }
+
+  const pickYears = (v: string) => {
+    if (!v) return update({ year: '', from: '', to: '' })
+    if (v.includes('-')) {
+      const [from, to] = v.split('-')
+      return update({ year: '', from, to })
+    }
+    update({ year: v, from: '', to: '' })
   }
 
   const toggleGenre = (id: number) =>
@@ -86,17 +109,46 @@ export function Browse() {
                 </option>
               ))}
             </select>
-            <select value={f.year} onChange={(e) => update({ year: e.target.value })}>
+            <select value={f.year || (f.from ? `${f.from}-${f.to}` : '')} onChange={(e) => pickYears(e.target.value)} aria-label="Years">
               <option value="">Any year</option>
-              {years.map((y) => (
-                <option key={y}>{y}</option>
+              {decades.map((d) => (
+                <option key={d.key} value={d.key}>
+                  {d.label}
+                </option>
               ))}
+              <optgroup label="One year">
+                {years.map((y) => (
+                  <option key={y}>{y}</option>
+                ))}
+              </optgroup>
             </select>
-            <select value={f.sort} onChange={(e) => update({ sort: e.target.value as BrowseFilters['sort'] })}>
+            <select value={f.rating} onChange={(e) => update({ rating: e.target.value })} aria-label="Minimum rating">
+              <option value="">Any rating</option>
+              <option value="6">6 and up</option>
+              <option value="7">7 and up</option>
+              <option value="8">8 and up</option>
+            </select>
+            {f.kind === 'movie' && (
+              <select value={f.runtime} onChange={(e) => update({ runtime: e.target.value })} aria-label="Runtime">
+                <option value="">Any length</option>
+                <option value="short">Under 100 min</option>
+                <option value="medium">100 to 150 min</option>
+                <option value="long">Over 150 min</option>
+              </select>
+            )}
+            <select value={f.sort} onChange={(e) => update({ sort: e.target.value as BrowseFilters['sort'] })} aria-label="Sort">
               <option value="popular">Most popular</option>
               <option value="rating">Best rated</option>
               <option value="newest">Newest</option>
             </select>
+            <button className={`chip ${f.hidden ? 'on' : ''}`} onClick={() => update({ hidden: !f.hidden })} aria-pressed={f.hidden}>
+              Hidden gems
+            </button>
+            {(f.genres.length > 0 || f.language || f.year || f.from || f.rating || f.runtime || f.hidden) && (
+              <button className="chip" onClick={() => update({ genres: [], language: '', year: '', from: '', to: '', rating: '', runtime: '', hidden: false })}>
+                Clear
+              </button>
+            )}
           </div>
         </div>
       )}

@@ -136,7 +136,7 @@ func TestTrendingKeepsOnlyMoviesAndShows(t *testing.T) {
 func TestPersonKeepsKnownWorkOnly(t *testing.T) {
 	c := fake(t, func(w http.ResponseWriter, r *http.Request) {
 		w.Write([]byte(`{"id":1,"name":"Nolan","known_for_department":"Directing","combined_credits":{
-		 "cast":[{"id":5,"title":"Cameo","media_type":"movie","vote_count":3}],
+		 "cast":[{"id":5,"title":"Cameo","media_type":"movie","vote_count":3},{"id":9,"name":"Chat","media_type":"tv","vote_count":500,"genre_ids":[10767]}],
 		 "crew":[{"id":6,"title":"Big","media_type":"movie","job":"Director","vote_count":900},{"id":6,"title":"Big","media_type":"movie","job":"Writer","vote_count":900},{"id":7,"title":"Small","media_type":"movie","job":"Producer","vote_count":900},{"id":8,"name":"Show","media_type":"tv","job":"Creator","vote_count":50}]}}`))
 	})
 	p, err := c.Person(context.Background(), 1)
@@ -145,5 +145,18 @@ func TestPersonKeepsKnownWorkOnly(t *testing.T) {
 	}
 	if len(p.Cast) != 0 || len(p.Crew) != 2 || p.Crew[0].Title != "Big" || p.Crew[1].Kind != "tv" {
 		t.Errorf("person %+v", p)
+	}
+}
+
+func TestDiscoverFilters(t *testing.T) {
+	c := fake(t, func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		if q.Get("vote_average.gte") != "7" || q.Get("with_runtime.gte") != "151" || q.Get("primary_release_date.gte") != "1990-01-01" || q.Get("primary_release_date.lte") != "1999-12-31" {
+			t.Errorf("query %v", q)
+		}
+		w.Write([]byte(`{"page":1,"results":[]}`))
+	})
+	if _, err := c.Discover(context.Background(), "movie", DiscoverParams{MinRating: 7, Runtime: "long", YearFrom: 1990, YearTo: 1999}); err != nil {
+		t.Fatal(err)
 	}
 }

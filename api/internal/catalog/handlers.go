@@ -83,10 +83,21 @@ func (s *Service) handleBrowse(w http.ResponseWriter, r *http.Request) {
 	}
 	q := r.URL.Query()
 	p := tmdb.DiscoverParams{
-		Language: q.Get("language"),
-		SortBy:   q.Get("sort"),
-		Year:     atoi(q.Get("year")),
-		Page:     atoi(q.Get("page")),
+		Language:  q.Get("language"),
+		SortBy:    q.Get("sort"),
+		Year:      atoi(q.Get("year")),
+		Page:      atoi(q.Get("page")),
+		MinRating: float64(atoi(q.Get("rating"))),
+		Runtime:   q.Get("runtime"),
+		YearFrom:  atoi(q.Get("from")),
+		YearTo:    atoi(q.Get("to")),
+	}
+	if q.Get("reach") == "hidden" {
+		// Hidden gems: enough votes to trust, not enough to be famous.
+		p.MinVotes = 150
+		if p.SortBy == "" {
+			p.SortBy = "rating"
+		}
 	}
 	for _, g := range strings.Split(q.Get("genres"), ",") {
 		if n := atoi(g); n > 0 {

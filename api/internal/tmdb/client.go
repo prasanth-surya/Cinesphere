@@ -163,12 +163,16 @@ func (p rawPage) page(kind string) Page {
 
 // DiscoverParams map onto /discover/{movie,tv}.
 type DiscoverParams struct {
-	Genres   []int
-	Language string // original language, iso 639-1
-	Year     int
-	SortBy   string // popularity.desc (default), vote_average.desc, primary_release_date.desc
-	Page     int
-	MinVotes int // vote_count.gte; 50 when zero
+	Genres    []int
+	Language  string // original language, iso 639-1
+	Year      int
+	SortBy    string // popularity.desc (default), vote_average.desc, primary_release_date.desc
+	Page      int
+	MinVotes  int     // vote_count.gte; 50 when zero
+	MinRating float64 // vote_average.gte
+	Runtime   string  // short (under 100 min), medium (100-150), long (150+); movies only
+	YearFrom  int
+	YearTo    int
 }
 
 func (c *Client) Discover(ctx context.Context, kind string, p DiscoverParams) (Page, error) {
@@ -191,6 +195,30 @@ func (c *Client) Discover(ctx context.Context, kind string, p DiscoverParams) (P
 		} else {
 			q.Set("primary_release_year", fmt.Sprint(p.Year))
 		}
+	}
+	if p.MinRating > 0 {
+		q.Set("vote_average.gte", fmt.Sprint(p.MinRating))
+	}
+	if kind == "movie" {
+		switch p.Runtime {
+		case "short":
+			q.Set("with_runtime.lte", "99")
+		case "medium":
+			q.Set("with_runtime.gte", "100")
+			q.Set("with_runtime.lte", "150")
+		case "long":
+			q.Set("with_runtime.gte", "151")
+		}
+	}
+	dateField := "primary_release_date"
+	if kind == "tv" {
+		dateField = "first_air_date"
+	}
+	if p.YearFrom > 0 {
+		q.Set(dateField+".gte", fmt.Sprintf("%d-01-01", p.YearFrom))
+	}
+	if p.YearTo > 0 {
+		q.Set(dateField+".lte", fmt.Sprintf("%d-12-31", p.YearTo))
 	}
 	sort := p.SortBy
 	if sort == "" {
@@ -236,6 +264,17 @@ func (c *Client) Details(ctx context.Context, kind string, id int) (Title, error
 		raw.GenreIDs = append(raw.GenreIDs, g.ID)
 	}
 	return raw.rawTitle.title(kind), nil
+}
+
+func hasAny(xs []int, wanted ...int) bool {
+	for _, x := range xs {
+		for _, w := range wanted {
+			if x == w {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func joinInts(xs []int, sep string) string {
@@ -633,6 +672,10 @@ func (c *Client) Person(ctx context.Context, id int) (PersonDetails, error) {
 			continue
 		}
 		t := r.rawTitle.title(r.MediaType)
+		// A chat-show visit is not a role.
+		if hasAny(t.GenreIDs, 10767, 10763) {
+			continue
+		}
 		k := t.Kind + ":" + fmt.Sprint(t.ID)
 		if seen[k] {
 			continue
