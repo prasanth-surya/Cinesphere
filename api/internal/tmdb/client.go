@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/url"
 	"sort"
+	"strings"
 	"time"
 )
 
@@ -174,6 +175,7 @@ type DiscoverParams struct {
 	Runtime   string  // short (under 100 min), medium (100-150), long (150+); movies only
 	YearFrom  int
 	YearTo    int
+	Keywords  []int // any of these TMDB keyword ids
 }
 
 func (c *Client) Discover(ctx context.Context, kind string, p DiscoverParams) (Page, error) {
@@ -203,6 +205,9 @@ func (c *Client) Discover(ctx context.Context, kind string, p DiscoverParams) (P
 	}
 	if p.MinRating > 0 {
 		q.Set("vote_average.gte", fmt.Sprint(p.MinRating))
+	}
+	if len(p.Keywords) > 0 {
+		q.Set("with_keywords", joinInts(p.Keywords, "|"))
 	}
 	if kind == "movie" {
 		switch p.Runtime {
@@ -716,4 +721,30 @@ func (c *Client) Person(ctx context.Context, id int) (PersonDetails, error) {
 		p.Crew = p.Crew[:40]
 	}
 	return p, nil
+}
+
+// KeywordIDs looks up TMDB's keyword ids for a few words; the ids are what
+// discover filters on.
+func (c *Client) KeywordIDs(ctx context.Context, words ...string) ([]int, error) {
+	ids := []int{}
+	for _, w := range words {
+		q := url.Values{}
+		q.Set("query", w)
+		var raw struct {
+			Results []struct {
+				ID   int    `json:"id"`
+				Name string `json:"name"`
+			} `json:"results"`
+		}
+		if err := c.get(ctx, "/search/keyword", q, &raw); err != nil {
+			return nil, err
+		}
+		for _, r := range raw.Results {
+			if strings.EqualFold(r.Name, w) {
+				ids = append(ids, r.ID)
+				break
+			}
+		}
+	}
+	return ids, nil
 }

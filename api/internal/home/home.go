@@ -40,8 +40,9 @@ type Service struct {
 	tmdb    *tmdb.Client
 	country string
 
-	mu    sync.Mutex
-	cache map[string]cached
+	mu     sync.Mutex
+	cache  map[string]cached
+	styles *styleKeywords
 }
 
 type cached struct {
@@ -50,7 +51,7 @@ type cached struct {
 }
 
 func New(db *pgxpool.Pool, a *auth.Service, c *catalog.Service, p *profile.Service, t *tmdb.Client, country string) *Service {
-	return &Service{db: db, auth: a, catalog: c, profile: p, tmdb: t, country: country, cache: map[string]cached{}}
+	return &Service{db: db, auth: a, catalog: c, profile: p, tmdb: t, country: country, cache: map[string]cached{}, styles: newStyleKeywords(t)}
 }
 
 const rowSize = 14
@@ -138,6 +139,12 @@ func (s *Service) Build(ctx context.Context, user *auth.User) (Page, error) {
 		gems, err := s.hiddenGems(ctx, prof)
 		if err == nil {
 			add(Row{Key: "hidden-gems", Title: "Hidden gems", Reason: "Well rated, not widely seen, in your languages", Titles: keep(gems, true)})
+		}
+		if len(prof.Styles) > 0 {
+			story, err := s.yourKindOfStory(ctx, prof)
+			if err == nil {
+				add(Row{Key: "story", Title: "Your kind of story", Reason: storyReason(prof), Titles: keep(story, true)})
+			}
 		}
 	}
 
@@ -309,6 +316,63 @@ func deal(lists [][]tmdb.Title) []tmdb.Title {
 		if !added {
 			return out
 		}
+	}
+}
+
+// yourKindOfStory matches the storytelling styles from onboarding through
+// TMDB keywords: any of them, in the person's languages, best first.
+func (s *Service) yourKindOfStory(ctx context.Context, prof profile.Profile) ([]tmdb.Title, error) {
+	keywords := s.styles.For(ctx, prof.Styles)
+	if len(keywords) == 0 {
+		return nil, nil
+	}
+	langs := prof.Languages
+	if len(langs) == 0 {
+		langs = []string{""}
+	}
+	byLang := [][]tmdb.Title{}
+	for _, lang := range langs {
+		var all []scored
+		for _, kind := range []string{"movie", "tv"} {
+			page, err := s.tmdb.Discover(ctx, kind, tmdb.DiscoverParams{Keywords: keywords, Language: lang, SortBy: "vote_average.desc", MinVotes: 200})
+			if err != nil {
+				return nil, err
+			}
+			for _, t := range page.Results {
+				all = append(all, scored{t, score(t, prof)})
+			}
+		}
+		byLang = append(byLang, rank(all))
+	}
+	return deal(byLang), nil
+}
+
+func storyReason(prof profile.Profile) string {
+	names := map[string]string{
+		"mind-bending": "mind-bending", "twists": "full of twists", "slow-burn": "slow burns", "emotional": "emotional",
+		"complex-characters": "complex characters", "realistic": "realistic", "dark": "dark", "nonlinear": "told out of order",
+		"world-building": "big worlds", "visual": "visually striking", "character-driven": "character-driven", "fast-paced": "fast-paced",
+	}
+	out := []string{}
+	for _, st := range prof.Styles {
+		if n, ok := names[st]; ok && len(out) < 3 {
+			out = append(out, n)
+		}
+	}
+	if len(out) == 0 {
+		return ""
+	}
+	return "You said you like " + joinWords(out)
+}
+
+func joinWords(xs []string) string {
+	switch len(xs) {
+	case 1:
+		return xs[0]
+	case 2:
+		return xs[0] + " and " + xs[1]
+	default:
+		return xs[0] + ", " + xs[1] + " and " + xs[2]
 	}
 }
 

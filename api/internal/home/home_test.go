@@ -55,6 +55,10 @@ func setup(t *testing.T) (*httptest.Server, *http.Client, *[]string) {
 		switch {
 		case r.URL.Path == "/trending/all/week":
 			w.Write([]byte(`{"page":1,"results":[{"id":101,"title":"T1","media_type":"movie","poster_path":"/p.jpg"},{"id":102,"name":"T2","media_type":"tv","poster_path":"/p.jpg"},{"id":103,"title":"T3","media_type":"movie","poster_path":"/p.jpg"},{"id":104,"title":"T4","media_type":"movie","poster_path":"/p.jpg","genre_ids":[27]},{"id":105,"title":"T5","media_type":"movie","poster_path":"/p.jpg"}]}`))
+		case r.URL.Path == "/search/keyword":
+			w.Write([]byte(`{"results":[{"id":9715,"name":"` + r.URL.Query().Get("query") + `"},{"id":1,"name":"other"}]}`))
+		case r.URL.Path == "/discover/movie" && r.URL.Query().Get("with_keywords") != "":
+			w.Write([]byte(titles("K", 5, "te", 18, 500)))
 		case r.URL.Path == "/discover/movie":
 			w.Write([]byte(titles("M", 6, "te", 18, 500)))
 		case r.URL.Path == "/discover/tv":
@@ -183,5 +187,39 @@ func TestContinueWatchingComesFirst(t *testing.T) {
 	page := rows(t, c, srv.URL)
 	if len(page.Rows) == 0 || page.Rows[0].Key != "continue" || page.Rows[0].Titles[0].Title != "Ongoing" {
 		t.Fatalf("rows %v", keys(page))
+	}
+}
+
+func TestStylesBecomeAKeywordRow(t *testing.T) {
+	srv, c, asked := setup(t)
+	c.Do(mustReq(http.MethodPut, srv.URL+"/api/profile", `{"languages":["te"],"genres":[18],"kinds":["movie"],"moods":[],"time_per_day":"1h","styles":["slow-burn","twists"]}`))
+	page := rows(t, c, srv.URL)
+	var story *home.Row
+	for i := range page.Rows {
+		if page.Rows[i].Key == "story" {
+			story = &page.Rows[i]
+		}
+	}
+	if story == nil || len(story.Titles) < 4 || story.Reason != "You said you like slow burns and full of twists" {
+		t.Fatalf("story row %+v", story)
+	}
+	keywordLookups := 0
+	for _, a := range *asked {
+		if a == "/search/keyword" {
+			keywordLookups++
+		}
+	}
+	if keywordLookups != 6 {
+		t.Fatalf("keyword lookups %d, want one per word", keywordLookups)
+	}
+	rows(t, c, srv.URL)
+	again := 0
+	for _, a := range *asked {
+		if a == "/search/keyword" {
+			again++
+		}
+	}
+	if again != 6 {
+		t.Fatalf("keywords looked up again: %d", again)
 	}
 }
