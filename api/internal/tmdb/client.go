@@ -169,6 +169,7 @@ type DiscoverParams struct {
 	SortBy    string // popularity.desc (default), vote_average.desc, primary_release_date.desc
 	Page      int
 	MinVotes  int     // vote_count.gte; 50 when zero
+	MaxVotes  int     // vote_count.lte; none when zero
 	MinRating float64 // vote_average.gte
 	Runtime   string  // short (under 100 min), medium (100-150), long (150+); movies only
 	YearFrom  int
@@ -183,6 +184,9 @@ func (c *Client) Discover(ctx context.Context, kind string, p DiscoverParams) (P
 		minVotes = 50
 	}
 	q.Set("vote_count.gte", fmt.Sprint(minVotes))
+	if p.MaxVotes > 0 {
+		q.Set("vote_count.lte", fmt.Sprint(p.MaxVotes))
+	}
 	if len(p.Genres) > 0 {
 		q.Set("with_genres", joinInts(p.Genres, ","))
 	}

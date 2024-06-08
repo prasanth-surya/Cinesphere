@@ -95,6 +95,7 @@ func (s *Service) handleBrowse(w http.ResponseWriter, r *http.Request) {
 	if q.Get("reach") == "hidden" {
 		// Hidden gems: enough votes to trust, not enough to be famous.
 		p.MinVotes = 150
+		p.MaxVotes = 3000
 		if p.SortBy == "" {
 			p.SortBy = "rating"
 		}

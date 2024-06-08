@@ -17,6 +17,7 @@ import { CollectionPage } from './pages/CollectionPage'
 import { Taste } from './pages/Taste'
 import { Search } from './pages/Search'
 import { Person } from './pages/Person'
+import { Mood } from './pages/Mood'
 import './index.css'
 
 const queryClient = new QueryClient({
@@ -43,6 +44,7 @@ const router = createBrowserRouter([
       { path: 'taste', element: <Taste /> },
       { path: 'search', element: <Search /> },
       { path: 'person/:id', element: <Person /> },
+      { path: 'mood', element: <Mood /> },
     ],
   },
 ])

@@ -151,12 +151,12 @@ func TestPersonKeepsKnownWorkOnly(t *testing.T) {
 func TestDiscoverFilters(t *testing.T) {
 	c := fake(t, func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
-		if q.Get("vote_average.gte") != "7" || q.Get("with_runtime.gte") != "151" || q.Get("primary_release_date.gte") != "1990-01-01" || q.Get("primary_release_date.lte") != "1999-12-31" {
+		if q.Get("vote_average.gte") != "7" || q.Get("with_runtime.gte") != "151" || q.Get("primary_release_date.gte") != "1990-01-01" || q.Get("primary_release_date.lte") != "1999-12-31" || q.Get("vote_count.lte") != "3000" {
 			t.Errorf("query %v", q)
 		}
 		w.Write([]byte(`{"page":1,"results":[]}`))
 	})
-	if _, err := c.Discover(context.Background(), "movie", DiscoverParams{MinRating: 7, Runtime: "long", YearFrom: 1990, YearTo: 1999}); err != nil {
+	if _, err := c.Discover(context.Background(), "movie", DiscoverParams{MinRating: 7, Runtime: "long", YearFrom: 1990, YearTo: 1999, MaxVotes: 3000}); err != nil {
 		t.Fatal(err)
 	}
 }

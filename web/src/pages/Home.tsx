@@ -66,6 +66,26 @@ export function Home() {
         </div>
       )}
 
+      <div className="quick-links">
+        <Link to="/mood" className="quick">
+          <span className="quick-title">Explore by mood</span>
+          <span className="muted small">Light, thrilling, emotional…</span>
+        </Link>
+        <Link to="/discover?hidden=1&rating=7" className="quick">
+          <span className="quick-title">Hidden gems</span>
+          <span className="muted small">Well rated, rarely seen</span>
+        </Link>
+        {user && (
+          <Link to="/suggest" className="quick">
+            <span className="quick-title">Pick for tonight</span>
+            <span className="muted small">Three questions, three picks</span>
+          </Link>
+        )}
+        <Link to="/discover?kind=tv" className="quick">
+          <span className="quick-title">Series & TV</span>
+          <span className="muted small">Browse by genre and language</span>
+        </Link>
+      </div>
       {rows.map((r) => (
         <Row key={r.key} title={r.title} reason={r.reason}>
           {r.titles.map((t) => (

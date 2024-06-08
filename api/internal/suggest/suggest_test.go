@@ -116,3 +116,28 @@ func TestSuggestRefusesBadAnswers(t *testing.T) {
 		t.Fatalf("bad time: %d", res.StatusCode)
 	}
 }
+
+func TestMoodBrowsingSkipsWhatWasWatched(t *testing.T) {
+	srv, c, _ := setup(t)
+	do(t, c, "PUT", srv.URL+"/api/profile", `{"languages":["te"],"genres":[18],"kinds":["movie"],"moods":[],"time_per_day":"1h"}`)
+	do(t, c, "PUT", srv.URL+"/api/watchlist/movie/1/watched", `{"watched":true}`)
+	res := do(t, c, "GET", srv.URL+"/api/mood/funny", "")
+	if res.StatusCode != 200 {
+		t.Fatalf("mood: %d", res.StatusCode)
+	}
+	var page struct {
+		Results []struct {
+			ID int `json:"id"`
+		} `json:"results"`
+	}
+	json.NewDecoder(res.Body).Decode(&page)
+	if len(page.Results) != 2 || page.Results[0].ID == 1 || page.Results[1].ID == 1 {
+		t.Fatalf("results %+v", page.Results)
+	}
+	if res := do(t, c, "GET", srv.URL+"/api/mood/angry", ""); res.StatusCode != 404 {
+		t.Fatalf("unknown mood: %d", res.StatusCode)
+	}
+	if res := do(t, &http.Client{}, "GET", srv.URL+"/api/mood/funny", ""); res.StatusCode != 200 {
+		t.Fatalf("signed out: %d", res.StatusCode)
+	}
+}

@@ -9,6 +9,7 @@ import (
 	"math/rand"
 	"net/http"
 	"sort"
+	"strconv"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -65,6 +66,49 @@ func New(db *pgxpool.Pool, a *auth.Service, c *catalog.Service, p *profile.Servi
 }
 
 var ErrBadAnswers = errors.New("mood and time are required")
+
+// Moods lists the moods a person can browse by, in the order shown.
+var Moods = []string{"light", "thrilling", "emotional", "thoughtful", "scary", "romantic", "funny"}
+
+// ByMood is "explore by mood": the mood's genres, the profile's languages
+// when signed in, popular first, nothing already watched or turned down.
+func (s *Service) ByMood(ctx context.Context, userID int64, mood, kind string, page int) (tmdb.Page, error) {
+	genres, ok := moodGenres[mood]
+	if !ok || !catalog.ValidKind(kind) {
+		return tmdb.Page{}, ErrBadAnswers
+	}
+	prof := profile.Profile{}
+	if userID > 0 {
+		var err error
+		if prof, err = s.profile.Get(ctx, userID); err != nil {
+			return tmdb.Page{}, err
+		}
+	}
+	lang := ""
+	if len(prof.Languages) == 1 {
+		lang = prof.Languages[0]
+	}
+	out, err := s.catalog.Browse(ctx, kind, tmdb.DiscoverParams{Genres: pickGenres(genres, kind), Language: lang, SortBy: "popularity.desc", Page: page, MinVotes: 100})
+	if err != nil {
+		return out, err
+	}
+	if userID > 0 {
+		kept := []tmdb.Title{}
+		for _, c := range s.dropSeen(ctx, userID, scoredOf(out.Results)) {
+			kept = append(kept, c.Title)
+		}
+		out.Results = kept
+	}
+	return out, nil
+}
+
+func scoredOf(ts []tmdb.Title) []scored {
+	out := make([]scored, 0, len(ts))
+	for _, t := range ts {
+		out = append(out, scored{Title: t})
+	}
+	return out
+}
 
 func (s *Service) Suggest(ctx context.Context, userID int64, a Answers) (Suggestion, error) {
 	if _, ok := moodGenres[a.Mood]; !ok || !containsString(profile.TimeOptions, a.Time) {
@@ -262,6 +306,34 @@ func (s *Service) Routes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/suggest", s.auth.Require(s.handleSuggest))
 	mux.HandleFunc("GET /api/suggest", s.auth.Require(s.handleHistory))
 	mux.HandleFunc("GET /api/suggest/questions", s.handleQuestions)
+	mux.HandleFunc("GET /api/mood/{mood}", s.handleMood)
+}
+
+func (s *Service) handleMood(w http.ResponseWriter, r *http.Request) {
+	var userID int64
+	if c, err := r.Cookie("cs_session"); err == nil {
+		if u, err := s.auth.UserByToken(r.Context(), c.Value); err == nil {
+			userID = u.ID
+		}
+	}
+	kind := r.URL.Query().Get("kind")
+	if kind == "" {
+		kind = "movie"
+	}
+	page := 0
+	if p := r.URL.Query().Get("page"); p != "" {
+		page, _ = strconv.Atoi(p)
+	}
+	out, err := s.ByMood(r.Context(), userID, r.PathValue("mood"), kind, page)
+	if errors.Is(err, ErrBadAnswers) {
+		httpx.Error(w, http.StatusNotFound, "no such mood")
+		return
+	}
+	if err != nil {
+		httpx.Error(w, http.StatusBadGateway, "could not find anything right now")
+		return
+	}
+	httpx.JSON(w, http.StatusOK, out)
 }
 
 func (s *Service) handleSuggest(w http.ResponseWriter, r *http.Request) {
