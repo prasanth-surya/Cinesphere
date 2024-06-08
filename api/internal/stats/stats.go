@@ -157,7 +157,12 @@ func (s *Service) Summary(ctx context.Context, userID int64, year int) (Summary,
 	}
 	rows.Close()
 
-	rows, err = s.db.Query(ctx, `select kind, tmdb_id, stars from ratings where user_id = $1 order by stars desc, rated_at desc limit 6`, userID)
+	// For one year, only what was watched that year counts as its best.
+	rows, err = s.db.Query(ctx,
+		`select r.kind, r.tmdb_id, r.stars from ratings r
+		 where r.user_id = $1 and ($2 = 0 or exists (
+		   select 1 from diary d where d.user_id = r.user_id and d.kind = r.kind and d.tmdb_id = r.tmdb_id and extract(year from d.watched_on) = $2))
+		 order by r.stars desc, r.rated_at desc limit 6`, userID, year)
 	if err != nil {
 		return out, err
 	}

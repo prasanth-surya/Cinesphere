@@ -1335,3 +1335,43 @@ label.inline {
 .quick-title {
   font-weight: 600;
 }
+
+.recap {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  max-width: 900px;
+}
+
+.recap-year {
+  font-size: 3.5rem;
+  margin: 0;
+  color: var(--gold);
+  letter-spacing: -0.02em;
+}
+
+.recap-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 0.75rem;
+}
+
+.fact {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 0.9rem 1rem;
+  background: var(--bg-raised);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.fact-v {
+  font-weight: 600;
+}
+
+.shift {
+  margin: 0;
+  padding-left: 1.2rem;
+  line-height: 1.7;
+}

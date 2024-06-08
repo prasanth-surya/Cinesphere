@@ -88,7 +88,9 @@ func (s *Service) ByMood(ctx context.Context, userID int64, mood, kind string, p
 	if len(prof.Languages) == 1 {
 		lang = prof.Languages[0]
 	}
-	out, err := s.catalog.Browse(ctx, kind, tmdb.DiscoverParams{Genres: pickGenres(genres, kind), Language: lang, SortBy: "popularity.desc", Page: page, MinVotes: 100})
+	// Best first, with enough votes behind them that the top of the list
+	// is films people actually agree on, not this week's release.
+	out, err := s.catalog.Browse(ctx, kind, tmdb.DiscoverParams{Genres: pickGenres(genres, kind), Language: lang, SortBy: "vote_average.desc", Page: page, MinVotes: 500})
 	if err != nil {
 		return out, err
 	}

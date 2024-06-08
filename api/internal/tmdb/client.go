@@ -188,7 +188,8 @@ func (c *Client) Discover(ctx context.Context, kind string, p DiscoverParams) (P
 		q.Set("vote_count.lte", fmt.Sprint(p.MaxVotes))
 	}
 	if len(p.Genres) > 0 {
-		q.Set("with_genres", joinInts(p.Genres, ","))
+		// Any of these genres: a comma would mean all of them at once.
+		q.Set("with_genres", joinInts(p.Genres, "|"))
 	}
 	if p.Language != "" {
 		q.Set("with_original_language", p.Language)

@@ -20,7 +20,7 @@ func TestDiscoverTVUsesTVFields(t *testing.T) {
 			t.Errorf("path %s", r.URL.Path)
 		}
 		q := r.URL.Query()
-		if q.Get("api_key") != "k" || q.Get("with_genres") != "18,35" || q.Get("with_original_language") != "te" || q.Get("first_air_date_year") != "2021" {
+		if q.Get("api_key") != "k" || q.Get("with_genres") != "18|35" || q.Get("with_original_language") != "te" || q.Get("first_air_date_year") != "2021" {
 			t.Errorf("query %v", q)
 		}
 		w.Write([]byte(`{"page":1,"total_pages":1,"total_results":1,"results":[{"id":7,"name":"Show","original_name":"Orig","first_air_date":"2021-02-03","original_language":"te","genre_ids":[18]}]}`))

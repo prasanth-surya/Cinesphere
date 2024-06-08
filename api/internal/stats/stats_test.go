@@ -113,4 +113,7 @@ func TestSummaryAddsUpTheDiary(t *testing.T) {
 	if s.Movies != 2 || s.Shows != 1 || s.DiaryEntries != 3 {
 		t.Fatalf("2024 %+v", s)
 	}
+	if len(s.HighestRated) != 1 || s.HighestRated[0].Title.Title != "Old" {
+		t.Fatalf("2024 highest rated should be what was watched in 2024: %+v", s.HighestRated)
+	}
 }

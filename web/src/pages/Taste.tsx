@@ -63,6 +63,9 @@ export function Taste() {
     <div className="taste">
       <div className="browse-head">
         <h1 style={{ margin: 0 }}>Your taste</h1>
+        <Link to={`/recap/${thisYear}`} className="btn btn-ghost small">
+          {thisYear} recap
+        </Link>
         <div className="chips">
           {[0, thisYear, thisYear - 1].map((y) => (
             <button key={y} className={`chip ${year === y ? 'on' : ''}`} onClick={() => setYear(y)}>
