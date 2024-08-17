@@ -60,7 +60,16 @@ func setup(t *testing.T) (*httptest.Server, *http.Client, *[]string) {
 		case r.URL.Path == "/discover/movie" && r.URL.Query().Get("with_keywords") != "":
 			w.Write([]byte(titles("K", 5, "te", 18, 500)))
 		case r.URL.Path == "/discover/movie":
-			w.Write([]byte(titles("M", 6, "te", 18, 500)))
+			// Two dramas and two comedies, same votes, so only taste can order them.
+			w.Write([]byte(`{"page":1,"results":[
+			  {"id":11,"title":"Drama1","poster_path":"/p.jpg","original_language":"te","genre_ids":[18],"vote_average":7,"vote_count":500},
+			  {"id":12,"title":"Comedy1","poster_path":"/p.jpg","original_language":"te","genre_ids":[35],"vote_average":7,"vote_count":500},
+			  {"id":13,"title":"Drama2","poster_path":"/p.jpg","original_language":"te","genre_ids":[18],"vote_average":7,"vote_count":500},
+			  {"id":14,"title":"Comedy2","poster_path":"/p.jpg","original_language":"te","genre_ids":[35],"vote_average":7,"vote_count":500},
+			  {"id":15,"title":"Drama3","poster_path":"/p.jpg","original_language":"te","genre_ids":[18],"vote_average":7,"vote_count":500},
+			  {"id":16,"title":"Comedy3","poster_path":"/p.jpg","original_language":"te","genre_ids":[35],"vote_average":7,"vote_count":500}]}`))
+		case r.URL.Path == "/movie/9003":
+			w.Write([]byte(`{"id":9003,"title":"Loved comedy","poster_path":"/p.jpg","genres":[{"id":35,"name":"Comedy"}]}`))
 		case r.URL.Path == "/discover/tv":
 			w.Write([]byte(titles("S", 5, "te", 18, 500)))
 		case r.URL.Path == "/tv/9002":
@@ -222,4 +231,21 @@ func TestStylesBecomeAKeywordRow(t *testing.T) {
 	if again != 6 {
 		t.Fatalf("keywords looked up again: %d", again)
 	}
+}
+
+func TestRatingsPullTheirGenresUp(t *testing.T) {
+	srv, c, _ := setup(t)
+	c.Do(mustReq(http.MethodPut, srv.URL+"/api/profile", `{"languages":["te"],"genres":[],"kinds":["movie"],"moods":[],"time_per_day":"1h"}`))
+	// A five-star comedy says more than the empty genre list.
+	c.Do(mustReq(http.MethodPut, srv.URL+"/api/ratings/movie/9003", `{"stars":5}`))
+	page := rows(t, c, srv.URL)
+	for _, r := range page.Rows {
+		if r.Key == "made-for-you" {
+			if r.Titles[0].GenreIDs[0] != 35 || r.Titles[1].GenreIDs[0] != 35 {
+				t.Fatalf("comedies should lead: %v %v", r.Titles[0].Title, r.Titles[1].Title)
+			}
+			return
+		}
+	}
+	t.Fatal("no made-for-you row")
 }

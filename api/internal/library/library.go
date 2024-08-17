@@ -103,6 +103,11 @@ func (s *Service) Ratings(ctx context.Context, userID int64) ([]Rating, error) {
 }
 
 func (s *Service) Rate(ctx context.Context, userID int64, kind string, id, stars int, note string) (Rating, error) {
+	// A rating always refers to a title the cache knows, so later sums over
+	// genres and languages have something to join on.
+	if _, err := s.catalog.Title(ctx, kind, id); err != nil {
+		return Rating{}, err
+	}
 	var r Rating
 	err := s.db.QueryRow(ctx,
 		`insert into ratings (user_id, kind, tmdb_id, stars, note) values ($1, $2, $3, $4, $5)
@@ -218,6 +223,11 @@ func (s *Service) handleRate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rating, err := s.Rate(r.Context(), auth.UserFrom(r.Context()).ID, kind, id, in.Stars, in.Note)
+	var e *tmdb.Error
+	if errors.As(err, &e) && e.Status == http.StatusNotFound {
+		httpx.Error(w, http.StatusNotFound, "no such title")
+		return
+	}
 	if err != nil {
 		httpx.Error(w, http.StatusInternalServerError, "could not save the rating")
 		return

@@ -85,9 +85,11 @@ func (s *Service) Build(ctx context.Context, user *auth.User) (Page, error) {
 	}
 	seen := map[string]bool{}
 	turnedDown := map[string]bool{}
+	affinity := Affinity{}
 	if user != nil {
 		seen = s.seen(ctx, user.ID)
 		turnedDown = feedback.TurnedDown(ctx, s.db, user.ID)
+		affinity = loadAffinity(ctx, s.db, user.ID)
 	}
 	avoid := map[int]bool{}
 	for _, g := range prof.AvoidGenres {
@@ -125,8 +127,9 @@ func (s *Service) Build(ctx context.Context, user *auth.User) (Page, error) {
 		}
 	}
 
+	taste := taste{prof: prof, affinity: affinity}
 	if user != nil && prof.OnboardedAt != nil {
-		made, err := s.madeForYou(ctx, prof)
+		made, err := s.madeForYou(ctx, taste)
 		if err == nil {
 			add(Row{Key: "made-for-you", Title: "Made for you", Reason: reason(prof), Titles: keep(made, true)})
 		}
@@ -136,12 +139,12 @@ func (s *Service) Build(ctx context.Context, user *auth.User) (Page, error) {
 				add(Row{Key: "because", Title: "Because you loved " + fav.Title, Titles: keep(recs.Results, true)})
 			}
 		}
-		gems, err := s.hiddenGems(ctx, prof)
+		gems, err := s.hiddenGems(ctx, taste)
 		if err == nil {
 			add(Row{Key: "hidden-gems", Title: "Hidden gems", Reason: "Well rated, not widely seen, in your languages", Titles: keep(gems, true)})
 		}
 		if len(prof.Styles) > 0 {
-			story, err := s.yourKindOfStory(ctx, prof)
+			story, err := s.yourKindOfStory(ctx, taste)
 			if err == nil {
 				add(Row{Key: "story", Title: "Your kind of story", Reason: storyReason(prof), Titles: keep(story, true)})
 			}
@@ -266,7 +269,8 @@ func (s *Service) favourite(ctx context.Context, prof profile.Profile) *tmdb.Tit
 }
 
 // A discover call per kind and language, scored against the profile.
-func (s *Service) madeForYou(ctx context.Context, prof profile.Profile) ([]tmdb.Title, error) {
+func (s *Service) madeForYou(ctx context.Context, tp taste) ([]tmdb.Title, error) {
+	prof := tp.prof
 	kinds := prof.Kinds
 	if len(kinds) == 0 {
 		kinds = []string{"movie", "tv"}
@@ -295,7 +299,7 @@ func (s *Service) madeForYou(ctx context.Context, prof profile.Profile) ([]tmdb.
 					continue
 				}
 				seen[key(t)] = true
-				all = append(all, scored{t, score(t, prof)})
+				all = append(all, scored{t, score(t, tp)})
 			}
 		}
 		byLang = append(byLang, rank(all))
@@ -321,7 +325,13 @@ func deal(lists [][]tmdb.Title) []tmdb.Title {
 
 // yourKindOfStory matches the storytelling styles from onboarding through
 // TMDB keywords: any of them, in the person's languages, best first.
-func (s *Service) yourKindOfStory(ctx context.Context, prof profile.Profile) ([]tmdb.Title, error) {
+type taste struct {
+	prof     profile.Profile
+	affinity Affinity
+}
+
+func (s *Service) yourKindOfStory(ctx context.Context, tp taste) ([]tmdb.Title, error) {
+	prof := tp.prof
 	keywords := s.styles.For(ctx, prof.Styles)
 	if len(keywords) == 0 {
 		return nil, nil
@@ -339,7 +349,7 @@ func (s *Service) yourKindOfStory(ctx context.Context, prof profile.Profile) ([]
 				return nil, err
 			}
 			for _, t := range page.Results {
-				all = append(all, scored{t, score(t, prof)})
+				all = append(all, scored{t, score(t, tp)})
 			}
 		}
 		byLang = append(byLang, rank(all))
@@ -376,7 +386,8 @@ func joinWords(xs []string) string {
 	}
 }
 
-func (s *Service) hiddenGems(ctx context.Context, prof profile.Profile) ([]tmdb.Title, error) {
+func (s *Service) hiddenGems(ctx context.Context, tp taste) ([]tmdb.Title, error) {
+	prof := tp.prof
 	langs := prof.Languages
 	if len(langs) == 0 {
 		langs = []string{""}
@@ -393,7 +404,7 @@ func (s *Service) hiddenGems(ctx context.Context, prof profile.Profile) ([]tmdb.
 		}
 		for _, t := range page.Results {
 			if t.VoteCount <= 4000 && t.VoteAverage >= 7 && t.VoteAverage < 9 {
-				all = append(all, scored{t, score(t, prof)})
+				all = append(all, scored{t, score(t, tp)})
 			}
 		}
 		byLang = append(byLang, rank(all))
@@ -415,8 +426,9 @@ func rank(xs []scored) []tmdb.Title {
 	return out
 }
 
-func score(t tmdb.Title, prof profile.Profile) float64 {
-	s := t.VoteAverage
+func score(t tmdb.Title, tp taste) float64 {
+	prof := tp.prof
+	s := t.VoteAverage + tp.affinity.of(t.GenreIDs)
 	for _, g := range t.GenreIDs {
 		for _, want := range prof.Genres {
 			if g == want {
