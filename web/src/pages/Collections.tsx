@@ -3,8 +3,10 @@ import { Link, Navigate } from 'react-router-dom'
 import { poster } from '../api'
 import { useUser } from '../auth'
 import { useCollectionActions, useCollections } from '../collections'
+import { usePageTitle } from '../title'
 
 export function Collections() {
+  usePageTitle('Collections')
   const { data: user, isPending } = useUser()
   const list = useCollections(!!user)
   const { create } = useCollectionActions()

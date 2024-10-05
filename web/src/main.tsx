@@ -19,6 +19,7 @@ import { Search } from './pages/Search'
 import { Person } from './pages/Person'
 import { Mood } from './pages/Mood'
 import { Recap } from './pages/Recap'
+import { NotFound } from './pages/NotFound'
 import './index.css'
 
 const queryClient = new QueryClient({
@@ -29,6 +30,7 @@ const router = createBrowserRouter([
   {
     path: '/',
     element: <App />,
+    errorElement: <NotFound />,
     children: [
       { index: true, element: <Home /> },
       { path: 'discover', element: <Browse /> },
@@ -47,6 +49,7 @@ const router = createBrowserRouter([
       { path: 'person/:id', element: <Person /> },
       { path: 'mood', element: <Mood /> },
       { path: 'recap/:year?', element: <Recap /> },
+      { path: '*', element: <NotFound /> },
     ],
   },
 ])

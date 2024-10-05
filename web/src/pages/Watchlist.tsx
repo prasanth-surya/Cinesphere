@@ -2,8 +2,10 @@ import { Link, Navigate } from 'react-router-dom'
 import { poster, year } from '../api'
 import { useUser } from '../auth'
 import { useWatchlist, useWatchlistActions } from '../library'
+import { usePageTitle } from '../title'
 
 export function Watchlist() {
+  usePageTitle('Watchlist')
   const { data: user, isPending } = useUser()
   const list = useWatchlist(!!user)
   const { remove, watched } = useWatchlistActions()

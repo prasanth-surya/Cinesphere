@@ -9,6 +9,7 @@ import { ReviewBox } from '../components/ReviewBox'
 import { VerdictButtons } from '../components/VerdictButtons'
 import { useWatchlist, useWatchlistActions } from '../library'
 import { TitleExtras, TitleFacts } from './TitleExtras'
+import { usePageTitle } from '../title'
 
 export function TitlePage() {
   const { kind = 'movie', id = '' } = useParams()
@@ -19,8 +20,19 @@ export function TitlePage() {
   const { data: user } = useUser()
   const watchlist = useWatchlist(!!user)
   const { add, remove, watched } = useWatchlistActions()
+  usePageTitle(title.data?.title)
 
-  if (title.isPending) return <p className="muted">Loading…</p>
+  if (title.isPending)
+    return (
+      <div className="title-body">
+        <div className="poster large skeleton" />
+        <div className="title-info">
+          <div className="skeleton line wide" />
+          <div className="skeleton line" />
+          <div className="skeleton block" />
+        </div>
+      </div>
+    )
   if (title.isError || !title.data) return <p className="error">That title could not be found.</p>
   const t = title.data
   const names = (genres.data?.[t.kind] ?? []).filter((g) => t.genre_ids.includes(g.id)).map((g) => g.name)

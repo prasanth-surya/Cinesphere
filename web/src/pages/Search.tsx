@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Link, useSearchParams } from 'react-router-dom'
 import { api, poster, type Page } from '../api'
 import { TitleCard } from '../components/TitleCard'
+import { usePageTitle } from '../title'
 
 interface PersonHit {
   id: number
@@ -32,6 +33,7 @@ function useSearchAll(q: string) {
 export function Search() {
   const [sp, setSp] = useSearchParams()
   const q = sp.get('q') ?? ''
+  usePageTitle(q ? `“${q}”` : 'Search')
   const [text, setText] = useState(q)
   useEffect(() => setText(q), [q])
   const results = useSearchAll(q)

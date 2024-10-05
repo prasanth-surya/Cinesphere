@@ -3,11 +3,13 @@ import { Link, Navigate } from 'react-router-dom'
 import { poster, year } from '../api'
 import { useUser } from '../auth'
 import { useDiary, useDiaryActions, type DiaryEntry } from '../diary'
+import { usePageTitle } from '../title'
 
 const monthName = (ym: string) => new Date(ym + '-01T00:00:00').toLocaleDateString(undefined, { month: 'long', year: 'numeric' })
 const dayName = (d: string) => new Date(d + 'T00:00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
 
 export function Diary() {
+  usePageTitle('Diary')
   const { data: user, isPending } = useUser()
   const [yearFilter, setYear] = useState(0)
   const diary = useDiary(!!user, yearFilter)

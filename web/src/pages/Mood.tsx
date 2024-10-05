@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import { api, type Page } from '../api'
 import { TitleCard } from '../components/TitleCard'
 import { label } from '../profile'
+import { usePageTitle } from '../title'
 
 const moods = ['light', 'thrilling', 'emotional', 'thoughtful', 'scary', 'romantic', 'funny']
 const blurb: Record<string, string> = {
@@ -16,6 +17,7 @@ const blurb: Record<string, string> = {
 }
 
 export function Mood() {
+  usePageTitle('By mood')
   const [sp, setSp] = useSearchParams()
   const mood = moods.includes(sp.get('mood') ?? '') ? sp.get('mood')! : ''
   const kind = sp.get('kind') === 'tv' ? 'tv' : 'movie'

@@ -5,6 +5,7 @@ import { api, type Title } from '../api'
 import { useUser } from '../auth'
 import { TitleCard } from '../components/TitleCard'
 import { label, useProfile } from '../profile'
+import { usePageTitle } from '../title'
 
 interface Suggestion {
   id: number
@@ -23,6 +24,7 @@ const companyLabels: Record<string, string> = {
 }
 
 export function Suggest() {
+  usePageTitle('Tonight')
   const { data: user, isPending } = useUser()
   const profile = useProfile(!!user)
   const questions = useQuery({

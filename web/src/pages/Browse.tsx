@@ -1,5 +1,7 @@
 import { useSearchParams } from 'react-router-dom'
+import { SkeletonGrid } from '../components/Skeleton'
 import { TitleCard } from '../components/TitleCard'
+import { usePageTitle } from '../title'
 import { orderLanguages, useBrowse, useGenres, useLanguages, type BrowseFilters } from '../catalog'
 
 function readFilters(sp: URLSearchParams): BrowseFilters {
@@ -33,6 +35,7 @@ export function Browse() {
   const genres = useGenres()
   const languages = useLanguages()
   const page = useBrowse(f)
+  usePageTitle(f.q ? `“${f.q}”` : f.kind === 'tv' ? 'Series & TV' : 'Movies')
 
   const update = (patch: Partial<BrowseFilters>) => {
     const next = { ...f, ...patch, page: patch.page ?? 1 }
@@ -155,9 +158,13 @@ export function Browse() {
 
       {page.isError && <p className="error">Could not load titles. Try again in a moment.</p>}
       {page.data && page.data.results.length === 0 && <p className="muted">Nothing matches. Try fewer filters.</p>}
-      <div className={`grid ${page.isFetching ? 'dim' : ''}`}>
-        {page.data?.results.map((t) => <TitleCard key={`${t.kind}-${t.id}`} title={t} />)}
-      </div>
+      {page.isPending ? (
+        <SkeletonGrid />
+      ) : (
+        <div className={`grid ${page.isFetching ? 'dim' : ''}`}>
+          {page.data?.results.map((t) => <TitleCard key={`${t.kind}-${t.id}`} title={t} />)}
+        </div>
+      )}
       {page.data && page.data.total_pages > 1 && (
         <div className="pager">
           <button className="btn btn-ghost" disabled={f.page <= 1} onClick={() => update({ page: f.page - 1 })}>

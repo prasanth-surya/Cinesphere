@@ -7,9 +7,11 @@ import { featuredLanguages, orderLanguages, useGenres, useLanguages } from '../c
 import { Chips } from '../components/Chips'
 import { FavouritePicker } from '../components/FavouritePicker'
 import { label, useOptions, useProfile, useSaveProfile, type Profile } from '../profile'
+import { usePageTitle } from '../title'
 
 // Every onboarding answer, editable in one place.
 export function Settings() {
+  usePageTitle('Settings')
   const { data: user, isPending } = useUser()
   const profile = useProfile(!!user)
   const genres = useGenres()

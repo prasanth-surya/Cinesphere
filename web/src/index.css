@@ -1375,3 +1375,54 @@ label.inline {
   padding-left: 1.2rem;
   line-height: 1.7;
 }
+
+.skeleton {
+  background: linear-gradient(90deg, var(--bg-raised) 25%, var(--bg-hover) 50%, var(--bg-raised) 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s infinite;
+  border-color: transparent;
+}
+
+.skeleton.line {
+  height: 14px;
+  width: 70%;
+  margin-top: 0.5rem;
+  border-radius: 6px;
+}
+
+.skeleton.line.wide {
+  width: 240px;
+  height: 20px;
+  margin-bottom: 0.75rem;
+}
+
+.skeleton.block {
+  height: 80px;
+  width: 100%;
+  margin-top: 1rem;
+  border-radius: var(--radius);
+}
+
+.hero.skeleton {
+  min-height: 360px;
+}
+
+@keyframes shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: none;
+  }
+
+  .title-card:hover .poster img {
+    transform: none;
+  }
+}

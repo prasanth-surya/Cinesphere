@@ -3,7 +3,9 @@ import { Link } from 'react-router-dom'
 import { api, poster, year, type Title } from '../api'
 import { useUser } from '../auth'
 import { Row } from '../components/Row'
+import { SkeletonGrid } from '../components/Skeleton'
 import { TitleCard } from '../components/TitleCard'
+import { usePageTitle } from '../title'
 import { useGiveVerdict } from '../feedback'
 import { useProfile } from '../profile'
 
@@ -16,13 +18,27 @@ export function Home() {
   const { data: user } = useUser()
   const profile = useProfile(!!user)
   const give = useGiveVerdict()
+  usePageTitle()
   const home = useQuery({
     queryKey: ['home', user?.id ?? 'anon'],
     queryFn: () => api.get<HomePage>('/api/home'),
     staleTime: 5 * 60 * 1000,
   })
 
-  if (home.isPending) return <p className="muted">Loading…</p>
+  if (home.isPending)
+    return (
+      <div className="home">
+        <div className="hero skeleton" />
+        <section className="row-section">
+          <div className="skeleton line wide" />
+          <SkeletonGrid row count={8} />
+        </section>
+        <section className="row-section">
+          <div className="skeleton line wide" />
+          <SkeletonGrid row count={8} />
+        </section>
+      </div>
+    )
   if (home.isError || !home.data) return <p className="error">Could not load the home page.</p>
   const { rows, random } = home.data
   const needsOnboarding = user && profile.data && !profile.data.onboarded_at

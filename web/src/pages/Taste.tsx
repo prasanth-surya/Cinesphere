@@ -6,6 +6,7 @@ import { useUser } from '../auth'
 import { Row } from '../components/Row'
 import { Star } from '../components/Star'
 import { TitleCard } from '../components/TitleCard'
+import { usePageTitle } from '../title'
 
 interface Count {
   key: string
@@ -34,6 +35,7 @@ interface Summary {
 const monthLabel = (ym: string) => new Date(ym + '-01T00:00:00').toLocaleDateString(undefined, { month: 'short' })
 
 export function Taste() {
+  usePageTitle('Your taste')
   const { data: user, isPending } = useUser()
   const [year, setYear] = useState(0)
   const stats = useQuery({
