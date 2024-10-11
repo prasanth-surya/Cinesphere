@@ -13,6 +13,11 @@ type Config struct {
 	CookieKey   string
 	Country     string
 	Dev         bool
+
+	GoogleClientID     string
+	GoogleClientSecret string
+	GoogleRedirectURL  string
+	AppURL             string
 }
 
 func Load() (Config, error) {
@@ -23,6 +28,17 @@ func Load() (Config, error) {
 		CookieKey:   os.Getenv("COOKIE_KEY"),
 		Country:     os.Getenv("COUNTRY"),
 		Dev:         os.Getenv("APP_ENV") != "production",
+
+		GoogleClientID:     os.Getenv("GOOGLE_CLIENT_ID"),
+		GoogleClientSecret: os.Getenv("GOOGLE_CLIENT_SECRET"),
+		GoogleRedirectURL:  os.Getenv("GOOGLE_REDIRECT_URL"),
+		AppURL:             os.Getenv("APP_URL"),
+	}
+	if c.AppURL == "" {
+		c.AppURL = "http://localhost:4174"
+	}
+	if c.GoogleRedirectURL == "" {
+		c.GoogleRedirectURL = c.AppURL + "/api/auth/google/callback"
 	}
 	if c.Country == "" {
 		c.Country = "IN"

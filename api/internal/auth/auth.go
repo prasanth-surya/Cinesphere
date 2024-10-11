@@ -21,6 +21,7 @@ var (
 	ErrBadLogin     = errors.New("wrong email or password")
 	ErrNoSession    = errors.New("no session")
 	ErrWeakPassword = errors.New("password must be at least 8 characters")
+	ErrUseGoogle    = errors.New("this account signs in with Google")
 )
 
 type User struct {
@@ -31,7 +32,8 @@ type User struct {
 }
 
 type Service struct {
-	db *pgxpool.Pool
+	db     *pgxpool.Pool
+	google *Google
 }
 
 func New(db *pgxpool.Pool) *Service {
@@ -76,6 +78,9 @@ func (s *Service) Login(ctx context.Context, email, password string) (User, stri
 	}
 	if err != nil {
 		return User{}, "", err
+	}
+	if hash == "" {
+		return User{}, "", ErrUseGoogle
 	}
 	if bcrypt.CompareHashAndPassword([]byte(hash), []byte(password)) != nil {
 		return User{}, "", ErrBadLogin
@@ -128,7 +133,7 @@ func (s *Service) DeleteAccount(ctx context.Context, userID int64, password stri
 	if err := s.db.QueryRow(ctx, `select password_hash from users where id = $1`, userID).Scan(&hash); err != nil {
 		return err
 	}
-	if bcrypt.CompareHashAndPassword([]byte(hash), []byte(password)) != nil {
+	if hash != "" && bcrypt.CompareHashAndPassword([]byte(hash), []byte(password)) != nil {
 		return ErrBadLogin
 	}
 	_, err := s.db.Exec(ctx, `delete from users where id = $1`, userID)

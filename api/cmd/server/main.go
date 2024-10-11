@@ -41,6 +41,10 @@ func main() {
 	mux := http.NewServeMux()
 	authSvc := auth.New(pool)
 	authSvc.Routes(mux, !cfg.Dev)
+	authSvc.GoogleRoutes(mux, &auth.Google{
+		ClientID: cfg.GoogleClientID, ClientSecret: cfg.GoogleClientSecret,
+		RedirectURL: cfg.GoogleRedirectURL, AppURL: cfg.AppURL,
+	}, !cfg.Dev)
 	client := tmdb.New(cfg.TMDBKey)
 	cat := catalog.New(pool, client).WithCountry(cfg.Country)
 	cat.Routes(mux)

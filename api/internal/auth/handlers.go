@@ -18,6 +18,7 @@ func (s *Service) Routes(mux *http.ServeMux, secure bool) {
 	mux.HandleFunc("POST /api/auth/register", s.handleRegister(secure))
 	mux.HandleFunc("POST /api/auth/login", s.handleLogin(secure))
 	mux.HandleFunc("POST /api/auth/logout", s.handleLogout(secure))
+	mux.HandleFunc("GET /api/auth/providers", s.handleProviders)
 	mux.HandleFunc("GET /api/auth/me", s.Require(s.handleMe))
 	mux.HandleFunc("PUT /api/auth/me", s.Require(s.handleRename))
 	mux.HandleFunc("DELETE /api/auth/me", s.Require(s.handleDelete(secure)))
@@ -123,7 +124,7 @@ func (s *Service) handleLogin(secure bool) http.HandlerFunc {
 			return
 		}
 		u, token, err := s.Login(r.Context(), in.Email, in.Password)
-		if errors.Is(err, ErrBadLogin) {
+		if errors.Is(err, ErrBadLogin) || errors.Is(err, ErrUseGoogle) {
 			httpx.Error(w, http.StatusUnauthorized, err.Error())
 			return
 		}
@@ -163,4 +164,9 @@ func setCookie(w http.ResponseWriter, token string, secure bool) {
 		Secure:   secure,
 		SameSite: http.SameSiteLaxMode,
 	})
+}
+
+// Which ways in exist, so the sign-in page shows only real buttons.
+func (s *Service) handleProviders(w http.ResponseWriter, r *http.Request) {
+	httpx.JSON(w, http.StatusOK, map[string]bool{"password": true, "google": s.google.Enabled()})
 }
