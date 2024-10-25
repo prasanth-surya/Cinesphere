@@ -12,6 +12,7 @@ import (
 )
 
 func (s *Service) Routes(mux *http.ServeMux) {
+	mux.HandleFunc("GET /api/me/social", s.auth.Require(s.handleMe))
 	mux.HandleFunc("PUT /api/me/username", s.auth.Require(s.handleUsername))
 	mux.HandleFunc("PUT /api/me/visibility", s.auth.Require(s.handleVisibility))
 	mux.HandleFunc("GET /api/u/{username}", s.handleProfile)
@@ -49,6 +50,15 @@ func (s *Service) userID(r *http.Request, username string) (int64, bool) {
 	var id int64
 	err := s.db.QueryRow(r.Context(), `select id from users where username = $1`, strings.ToLower(username)).Scan(&id)
 	return id, err == nil
+}
+
+func (s *Service) handleMe(w http.ResponseWriter, r *http.Request) {
+	me, err := s.Me(r.Context(), auth.UserFrom(r.Context()).ID)
+	if err != nil {
+		httpx.Error(w, http.StatusInternalServerError, "could not load that")
+		return
+	}
+	httpx.JSON(w, http.StatusOK, me)
 }
 
 func (s *Service) handleUsername(w http.ResponseWriter, r *http.Request) {

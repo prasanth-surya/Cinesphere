@@ -78,6 +78,21 @@ func New(db *pgxpool.Pool, a *auth.Service, c *catalog.Service) *Service {
 	return &Service{db: db, auth: a, catalog: c}
 }
 
+// Me is the social side of one's own account, as settings show it.
+type Me struct {
+	Username      string `json:"username"`
+	Bio           string `json:"bio"`
+	Public        bool   `json:"public"`
+	ShareActivity bool   `json:"share_activity"`
+}
+
+func (s *Service) Me(ctx context.Context, userID int64) (Me, error) {
+	var m Me
+	err := s.db.QueryRow(ctx, `select coalesce(username, ''), bio, public, share_activity from users where id = $1`, userID).
+		Scan(&m.Username, &m.Bio, &m.Public, &m.ShareActivity)
+	return m, err
+}
+
 func (s *Service) SetUsername(ctx context.Context, userID int64, username string) error {
 	username = strings.ToLower(strings.TrimSpace(username))
 	if !usernameRe.MatchString(username) {

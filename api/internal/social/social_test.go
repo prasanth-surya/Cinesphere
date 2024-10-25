@@ -102,6 +102,12 @@ func profile(t *testing.T, res *http.Response) social.Profile {
 
 func TestUsernamesAreValidatedAndUnique(t *testing.T) {
 	e := setup(t)
+	var me social.Me
+	res := do(t, e.ana, "GET", e.srv.URL+"/api/me/social", "")
+	json.NewDecoder(res.Body).Decode(&me)
+	if me.Username != "ana" || !me.Public || !me.ShareActivity || me.Bio != "films, mostly" {
+		t.Fatalf("me: %+v", me)
+	}
 	must(t, do(t, e.bob, "PUT", e.srv.URL+"/api/me/username", `{"username":"ana"}`), 409)
 	must(t, do(t, e.bob, "PUT", e.srv.URL+"/api/me/username", `{"username":"no spaces"}`), 400)
 	must(t, do(t, e.bob, "PUT", e.srv.URL+"/api/me/username", `{"username":"ab"}`), 400)
