@@ -17,6 +17,7 @@ import (
 	"github.com/prasanth-surya/Cinesphere/api/internal/home"
 	"github.com/prasanth-surya/Cinesphere/api/internal/library"
 	"github.com/prasanth-surya/Cinesphere/api/internal/profile"
+	"github.com/prasanth-surya/Cinesphere/api/internal/social"
 	"github.com/prasanth-surya/Cinesphere/api/internal/stats"
 	"github.com/prasanth-surya/Cinesphere/api/internal/suggest"
 	"github.com/prasanth-surya/Cinesphere/api/internal/tmdb"
@@ -55,6 +56,7 @@ func main() {
 	collections.New(pool, authSvc, cat).Routes(mux)
 	stats.New(pool, authSvc, cat).Routes(mux)
 	feedback.New(pool, authSvc).Routes(mux)
+	social.New(pool, authSvc, cat).Routes(mux)
 	suggest.New(pool, authSvc, cat, prof).Routes(mux)
 	home.New(pool, authSvc, cat, prof, client, cfg.Country).Routes(mux)
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
