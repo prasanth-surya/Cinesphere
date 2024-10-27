@@ -20,6 +20,8 @@ import { Person } from './pages/Person'
 import { Mood } from './pages/Mood'
 import { Recap } from './pages/Recap'
 import { NotFound } from './pages/NotFound'
+import { Social } from './pages/Social'
+import { Profile } from './pages/Profile'
 import './index.css'
 
 const queryClient = new QueryClient({
@@ -49,6 +51,8 @@ const router = createBrowserRouter([
       { path: 'person/:id', element: <Person /> },
       { path: 'mood', element: <Mood /> },
       { path: 'recap/:year?', element: <Recap /> },
+      { path: 'social', element: <Social /> },
+      { path: 'u/:username', element: <Profile /> },
       { path: '*', element: <NotFound /> },
     ],
   },

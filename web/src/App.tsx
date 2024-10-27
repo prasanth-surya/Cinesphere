@@ -30,6 +30,7 @@ export function App() {
           {user && <NavLink to="/collections">Collections</NavLink>}
           {user && <NavLink to="/taste">Taste</NavLink>}
           {user && <NavLink to="/suggest">Tonight</NavLink>}
+          {user && <NavLink to="/social">Social</NavLink>}
         </nav>
         <form className="topbar-search" onSubmit={search} role="search">
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search" aria-label="Search" />
