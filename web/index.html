@@ -3,10 +3,37 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0c0c10" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>Cinesphere</title>
+    <style>
+      html { background: #0c0c10; }
+      .splash { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; font-family: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+      .splash b { color: #e6c79c; font-weight: 700; letter-spacing: 0.08em; font-size: 15px; }
+      .splash span { color: #8e8a9e; font-size: 12px; letter-spacing: 0.04em; }
+      .splash svg { filter: drop-shadow(0 0 24px rgba(139, 124, 214, 0.35)); }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div class="splash" aria-busy="true">
+        <svg width="72" height="72" viewBox="0 0 64 64" role="img" aria-label="Cinesphere">
+<defs><radialGradient id="sp-s" cx="35%" cy="30%" r="75%"><stop offset="0" stop-color="#4b4280"/><stop offset="0.55" stop-color="#1c1930"/><stop offset="1" stop-color="#0d0c14"/></radialGradient></defs>
+<g transform="rotate(-18 32 32)">
+<circle cx="32" cy="32" r="28" fill="url(#sp-s)" stroke="#8b7cd6" stroke-width="1.5"/>
+<g fill="none" stroke="#e6c79c" stroke-width="1" stroke-opacity="0.85">
+<line x1="4" y1="32" x2="60" y2="32"/>
+<line x1="7.8" y1="18" x2="56.2" y2="18"/><line x1="7.8" y1="46" x2="56.2" y2="46"/>
+<line x1="18" y1="7.8" x2="46" y2="7.8"/><line x1="18" y1="56.2" x2="46" y2="56.2"/>
+<ellipse cx="32" cy="32" rx="28" ry="28"><animate attributeName="rx" values="28;24.2;14;0;14;24.2;28" keyTimes="0;0.167;0.333;0.5;0.667;0.833;1" dur="7.0s" begin="-0.00s" repeatCount="indefinite"/></ellipse><ellipse cx="32" cy="32" rx="19.8" ry="28"><animate attributeName="rx" values="28;24.2;14;0;14;24.2;28" keyTimes="0;0.167;0.333;0.5;0.667;0.833;1" dur="7.0s" begin="-1.75s" repeatCount="indefinite"/></ellipse><ellipse cx="32" cy="32" rx="0" ry="28"><animate attributeName="rx" values="28;24.2;14;0;14;24.2;28" keyTimes="0;0.167;0.333;0.5;0.667;0.833;1" dur="7.0s" begin="-3.50s" repeatCount="indefinite"/></ellipse><ellipse cx="32" cy="32" rx="19.8" ry="28"><animate attributeName="rx" values="28;24.2;14;0;14;24.2;28" keyTimes="0;0.167;0.333;0.5;0.667;0.833;1" dur="7.0s" begin="-5.25s" repeatCount="indefinite"/></ellipse>
+</g>
+<circle cx="32" cy="32" r="28" fill="none" stroke="#8b7cd6" stroke-width="1.5"/>
+</g>
+</svg>
+        <b>CINESPHERE</b>
+        <span>Discover. Track. Remember. Share.</span>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

@@ -1,6 +1,7 @@
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { useState, type FormEvent } from 'react'
 import { useSignOut, useUser } from './auth'
+import { Logo } from './components/Logo'
 
 export function App() {
   const { data: user, isPending } = useUser()
@@ -18,6 +19,7 @@ export function App() {
     <div className="shell">
       <header className="topbar">
         <Link to="/" className="brand">
+          <Logo size={26} />
           Cinesphere
         </Link>
         <nav className="nav">
