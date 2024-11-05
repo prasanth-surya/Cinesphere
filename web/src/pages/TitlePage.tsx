@@ -6,6 +6,7 @@ import { Star } from '../components/Star'
 import { AddToCollection } from '../components/AddToCollection'
 import { LogWatch } from '../components/LogWatch'
 import { ReviewBox } from '../components/ReviewBox'
+import { PublicReviews } from '../components/PublicReviews'
 import { VerdictButtons } from '../components/VerdictButtons'
 import { useWatchlist, useWatchlistActions } from '../library'
 import { TitleExtras, TitleFacts } from './TitleExtras'
@@ -81,6 +82,7 @@ export function TitlePage() {
         </div>
       </div>
       <TitleExtras t={t} />
+      <PublicReviews kind={t.kind} id={t.id} />
     </article>
   )
 }
