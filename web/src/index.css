@@ -60,9 +60,17 @@ h2 {
 }
 
 .brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
   font-weight: 700;
   letter-spacing: 0.04em;
   color: var(--gold);
+}
+
+.logo {
+  flex-shrink: 0;
+  display: block;
 }
 
 .nav {
@@ -622,12 +630,84 @@ textarea:focus {
   margin-bottom: 0.75rem;
 }
 
+.scroller-wrap {
+  position: relative;
+}
+
 .scroller {
   display: flex;
   gap: 1rem;
   overflow-x: auto;
-  padding-bottom: 0.5rem;
+  padding-bottom: 0.25rem;
   scroll-snap-type: x proximity;
+  scrollbar-width: none;
+}
+
+.scroller::-webkit-scrollbar {
+  display: none;
+}
+
+.scroller-wrap.more-right .scroller {
+  mask-image: linear-gradient(to right, #000 calc(100% - 56px), transparent);
+}
+
+.scroll-arrow {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 44px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  color: var(--gold);
+  background: linear-gradient(to right, var(--bg) 30%, transparent);
+  opacity: 0;
+  transition: opacity 0.15s;
+  z-index: 1;
+}
+
+.scroll-arrow.left {
+  left: 0;
+}
+
+.scroll-arrow.right {
+  right: 0;
+  background: linear-gradient(to left, var(--bg) 30%, transparent);
+}
+
+.scroll-arrow.left svg {
+  transform: rotate(180deg);
+}
+
+.scroller-wrap:hover .scroll-arrow,
+.scroll-arrow:focus-visible {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .scroll-arrow {
+    display: none;
+  }
+}
+
+.loading {
+  min-height: 55vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+}
+
+.loading .logo {
+  filter: drop-shadow(0 0 24px rgba(139, 124, 214, 0.35));
+}
+
+.loading .brand {
+  font-size: 0.85rem;
+  letter-spacing: 0.1em;
 }
 
 .scroller > * {

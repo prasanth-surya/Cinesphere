@@ -6,6 +6,8 @@ import { Avatar } from '../components/Avatar'
 import { ReviewCard } from '../components/PublicReviews'
 import { TitleCard } from '../components/TitleCard'
 import { usePeopleOf, useProfile, useSocialActions, type Person } from '../social'
+import { Scroller } from '../components/Scroller'
+import { Loading } from '../components/Loading'
 import { usePageTitle } from '../title'
 
 // Someone's public page: who they are, what they love, what they said.
@@ -18,7 +20,7 @@ export function Profile() {
   const [reporting, setReporting] = useState(false)
   usePageTitle(profile.data ? profile.data.name : 'Profile')
 
-  if (profile.isPending) return <p className="muted">Loading…</p>
+  if (profile.isPending) return <Loading />
   if (profile.isError || !profile.data) {
     return (
       <div className="empty">
@@ -100,13 +102,13 @@ export function Profile() {
       {p.favourites.length > 0 && (
         <section className="row-section">
           <h2>Favourites</h2>
-          <div className="scroller">
+          <Scroller>
             {p.favourites.map((t) => (
               <div key={t.id} className="card-slot">
                 <TitleCard title={t} />
               </div>
             ))}
-          </div>
+          </Scroller>
         </section>
       )}
       {p.collections.length > 0 && (

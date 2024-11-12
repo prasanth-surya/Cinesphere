@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { Scroller } from './Scroller'
 
 // A horizontal scroller of cards with a heading, the way the home page
 // and the title page show lists.
@@ -11,7 +12,7 @@ export function Row({ title, reason, children, empty }: { title: string; reason?
         <h2>{title}</h2>
         {reason && <span className="muted small">{reason}</span>}
       </div>
-      <div className="scroller">{items}</div>
+      <Scroller>{items}</Scroller>
     </section>
   )
 }

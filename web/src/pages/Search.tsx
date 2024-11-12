@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Link, useSearchParams } from 'react-router-dom'
 import { api, poster, type Page } from '../api'
 import { TitleCard } from '../components/TitleCard'
+import { Scroller } from '../components/Scroller'
 import { usePageTitle } from '../title'
 
 interface PersonHit {
@@ -57,7 +58,7 @@ export function Search() {
           {results.data.people.length > 0 && (
             <section className="row-section">
               <h2>People</h2>
-              <div className="scroller">
+              <Scroller>
                 {results.data.people.map((p) => (
                   <Link key={p.id} to={`/person/${p.id}`} className="person">
                     <div className="avatar">{p.profile_path ? <img src={poster(p.profile_path, 'w185')} alt="" /> : <span>{p.name[0]}</span>}</div>
@@ -65,7 +66,7 @@ export function Search() {
                     <span className="muted small">{p.known_for === 'Acting' ? 'Actor' : p.known_for}</span>
                   </Link>
                 ))}
-              </div>
+              </Scroller>
             </section>
           )}
           <Group title="Movies" titles={results.data.movies} />
