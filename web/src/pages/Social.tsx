@@ -5,6 +5,7 @@ import { useUser } from '../auth'
 import { Avatar } from '../components/Avatar'
 import { Star } from '../components/Star'
 import { useFeed, useMe, usePeopleSearch, type FeedItem } from '../social'
+import { Loading } from '../components/Loading'
 import { usePageTitle } from '../title'
 import { PeopleRows } from './Profile'
 
@@ -43,7 +44,7 @@ export function Social() {
         </section>
       )}
       {feed.isPending ? (
-        <p className="muted">Loading…</p>
+        <Loading />
       ) : feed.isError ? (
         <p className="error">Could not load the feed.</p>
       ) : feed.data.length === 0 ? (

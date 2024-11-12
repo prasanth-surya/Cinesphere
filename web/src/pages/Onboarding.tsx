@@ -5,6 +5,7 @@ import { featuredLanguages, orderLanguages, useGenres, useLanguages } from '../c
 import { Chips } from '../components/Chips'
 import { FavouritePicker } from '../components/FavouritePicker'
 import { label, useOptions, useProfile, useSaveProfile, type Profile } from '../profile'
+import { Loading } from '../components/Loading'
 
 export function Onboarding() {
   const { data: user, isPending } = useUser()
@@ -20,7 +21,7 @@ export function Onboarding() {
 
   if (isPending) return null
   if (!user) return <Navigate to="/sign-in" replace />
-  if (profile.isPending || options.isPending || genres.isPending || languages.isPending) return <p className="muted">Loading…</p>
+  if (profile.isPending || options.isPending || genres.isPending || languages.isPending) return <Loading />
   if (!profile.data || !options.data || !genres.data || !languages.data) return <p className="error">Could not load the questions.</p>
 
   const p = draft ?? profile.data

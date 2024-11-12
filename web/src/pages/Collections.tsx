@@ -3,6 +3,7 @@ import { Link, Navigate } from 'react-router-dom'
 import { poster } from '../api'
 import { useUser } from '../auth'
 import { useCollectionActions, useCollections } from '../collections'
+import { Loading } from '../components/Loading'
 import { usePageTitle } from '../title'
 
 export function Collections() {
@@ -14,7 +15,7 @@ export function Collections() {
 
   if (isPending) return null
   if (!user) return <Navigate to="/sign-in" replace />
-  if (list.isPending) return <p className="muted">Loading…</p>
+  if (list.isPending) return <Loading />
   if (list.isError) return <p className="error">Could not load your collections.</p>
 
   const onCreate = (e: FormEvent<HTMLFormElement>) => {

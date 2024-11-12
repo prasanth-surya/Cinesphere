@@ -5,6 +5,7 @@ import { api, type Title } from '../api'
 import { useUser } from '../auth'
 import { TitleCard } from '../components/TitleCard'
 import { label, useProfile } from '../profile'
+import { Loading } from '../components/Loading'
 import { usePageTitle } from '../title'
 
 interface Suggestion {
@@ -37,7 +38,7 @@ export function Suggest() {
   if (isPending) return null
   if (!user) return <Navigate to="/sign-in" replace />
   if (profile.data && !profile.data.onboarded_at) return <Navigate to="/onboarding" replace />
-  if (questions.isPending) return <p className="muted">Loading…</p>
+  if (questions.isPending) return <Loading />
   if (!questions.data) return <p className="error">Could not load the questions.</p>
 
   const q = questions.data

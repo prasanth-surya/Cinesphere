@@ -4,6 +4,7 @@ import { useParams } from 'react-router-dom'
 import { api, poster, type Title } from '../api'
 import { Row } from '../components/Row'
 import { TitleCard } from '../components/TitleCard'
+import { Loading } from '../components/Loading'
 
 interface PersonDetails {
   id: number
@@ -29,7 +30,7 @@ export function Person() {
   const { id = '' } = useParams()
   const person = useQuery({ queryKey: ['person', id], queryFn: () => api.get<PersonDetails>(`/api/people/${id}`), staleTime: 60 * 60 * 1000 })
   const [more, setMore] = useState(false)
-  if (person.isPending) return <p className="muted">Loading…</p>
+  if (person.isPending) return <Loading />
   if (person.isError || !person.data) return <p className="error">That person could not be found.</p>
   const p = person.data
   const bio = p.biography || ''

@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useUser } from '../auth'
 import { useCollection, useCollectionActions, useCollections } from '../collections'
 import { TitleCard } from '../components/TitleCard'
+import { Loading } from '../components/Loading'
 
 export function CollectionPage() {
   const { id = '' } = useParams()
@@ -14,7 +15,7 @@ export function CollectionPage() {
   const [editing, setEditing] = useState(false)
   const [copied, setCopied] = useState(false)
 
-  if (page.isPending) return <p className="muted">Loading…</p>
+  if (page.isPending) return <Loading />
   if (page.isError || !page.data) return <p className="error">That collection is private or does not exist.</p>
   const { collection: c, items } = page.data
   const owned = !!mine.data?.some((m) => m.id === c.id)

@@ -3,6 +3,7 @@ import { Link, Navigate } from 'react-router-dom'
 import { poster, year } from '../api'
 import { useUser } from '../auth'
 import { useDiary, useDiaryActions, type DiaryEntry } from '../diary'
+import { Loading } from '../components/Loading'
 import { usePageTitle } from '../title'
 
 const monthName = (ym: string) => new Date(ym + '-01T00:00:00').toLocaleDateString(undefined, { month: 'long', year: 'numeric' })
@@ -19,7 +20,7 @@ export function Diary() {
 
   if (isPending) return null
   if (!user) return <Navigate to="/sign-in" replace />
-  if (diary.isPending) return <p className="muted">Loading…</p>
+  if (diary.isPending) return <Loading />
   if (diary.isError) return <p className="error">Could not load your diary.</p>
 
   const entries = diary.data

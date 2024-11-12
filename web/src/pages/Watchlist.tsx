@@ -2,6 +2,7 @@ import { Link, Navigate } from 'react-router-dom'
 import { poster, year } from '../api'
 import { useUser } from '../auth'
 import { useWatchlist, useWatchlistActions } from '../library'
+import { Loading } from '../components/Loading'
 import { usePageTitle } from '../title'
 
 export function Watchlist() {
@@ -12,7 +13,7 @@ export function Watchlist() {
 
   if (isPending) return null
   if (!user) return <Navigate to="/sign-in" replace />
-  if (list.isPending) return <p className="muted">Loading…</p>
+  if (list.isPending) return <Loading />
   if (list.isError) return <p className="error">Could not load your watchlist.</p>
 
   const toWatch = list.data.filter((e) => !e.watched_at)

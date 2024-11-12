@@ -8,6 +8,7 @@ import { Chips } from '../components/Chips'
 import { FavouritePicker } from '../components/FavouritePicker'
 import { PublicProfileCard } from '../components/PublicProfileCard'
 import { label, useOptions, useProfile, useSaveProfile, type Profile } from '../profile'
+import { Loading } from '../components/Loading'
 import { usePageTitle } from '../title'
 
 // Every onboarding answer, editable in one place.
@@ -28,7 +29,7 @@ export function Settings() {
 
   if (isPending) return null
   if (!user) return <Navigate to="/sign-in" replace />
-  if (!profile.data || !options.data || !genres.data || !languages.data) return <p className="muted">Loading…</p>
+  if (!profile.data || !options.data || !genres.data || !languages.data) return <Loading />
 
   const p = draft ?? profile.data
   const o = options.data
