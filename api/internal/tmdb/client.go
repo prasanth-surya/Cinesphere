@@ -104,6 +104,7 @@ type Title struct {
 	Popularity       float64 `json:"popularity"`
 	VoteAverage      float64 `json:"vote_average"`
 	VoteCount        int     `json:"vote_count"`
+	Adult            bool    `json:"adult,omitempty"`
 }
 
 type Page struct {
@@ -129,6 +130,7 @@ type rawTitle struct {
 	Popularity       float64 `json:"popularity"`
 	VoteAverage      float64 `json:"vote_average"`
 	VoteCount        int     `json:"vote_count"`
+	Adult            bool    `json:"adult"`
 }
 
 func (r rawTitle) title(kind string) Title {
@@ -136,7 +138,7 @@ func (r rawTitle) title(kind string) Title {
 		ID: r.ID, Kind: kind, Title: r.Title, OriginalTitle: r.OriginalTitle,
 		OriginalLanguage: r.OriginalLanguage, Overview: r.Overview,
 		PosterPath: r.PosterPath, BackdropPath: r.BackdropPath, ReleaseDate: r.ReleaseDate,
-		GenreIDs: r.GenreIDs, Popularity: r.Popularity, VoteAverage: r.VoteAverage, VoteCount: r.VoteCount,
+		GenreIDs: r.GenreIDs, Popularity: r.Popularity, VoteAverage: r.VoteAverage, Adult: r.Adult, VoteCount: r.VoteCount,
 	}
 	if kind == "tv" {
 		t.Title, t.OriginalTitle, t.ReleaseDate = r.Name, r.OriginalName, r.FirstAirDate
@@ -494,18 +496,24 @@ func (c *Client) Extras(ctx context.Context, kind string, id int, country string
 	for _, co := range raw.Companies {
 		e.Companies = append(e.Companies, co.Name)
 	}
+	// The home country's certificate first, then the US, then the UK.
+	certs := map[string]string{}
 	for _, r := range raw.ReleaseDates.Results {
-		if r.Country == country {
-			for _, d := range r.Dates {
-				if d.Certification != "" {
-					e.Certification = d.Certification
-				}
+		for _, d := range r.Dates {
+			if d.Certification != "" {
+				certs[r.Country] = d.Certification
 			}
 		}
 	}
 	for _, r := range raw.ContentRatings.Results {
-		if r.Country == country && r.Rating != "" {
-			e.Certification = r.Rating
+		if r.Rating != "" {
+			certs[r.Country] = r.Rating
+		}
+	}
+	for _, c := range []string{country, "US", "GB"} {
+		if certs[c] != "" {
+			e.Certification = certs[c]
+			break
 		}
 	}
 	return e, nil

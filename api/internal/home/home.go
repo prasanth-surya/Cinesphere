@@ -491,5 +491,13 @@ func (s *Service) handleHome(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, http.StatusBadGateway, "could not build the home page")
 		return
 	}
+	if catalog.SafeMode(r) {
+		for i := range page.Rows {
+			page.Rows[i].Titles = s.catalog.Safe(r.Context(), page.Rows[i].Titles)
+		}
+		if page.Random != nil && len(s.catalog.Safe(r.Context(), []tmdb.Title{*page.Random})) == 0 {
+			page.Random = nil
+		}
+	}
 	httpx.JSON(w, http.StatusOK, page)
 }

@@ -73,10 +73,10 @@ func setup(t *testing.T) env {
 		hc.Post(srv.URL+"/api/auth/register", "application/json", strings.NewReader(`{"email":"`+email+`","name":"`+name+`","password":"long-enough"}`))
 		return hc
 	}
-	e := env{srv: srv, pool: pool, ana: signIn("n-ana@example.com", "Ana"), bob: signIn("n-bob@example.com", "Bob")}
-	must(t, do(t, e.ana, "PUT", srv.URL+"/api/me/username", `{"username":"nana"}`), 204)
+	e := env{srv: srv, pool: pool, ana: signIn("n-ana@example.com", "Nia"), bob: signIn("n-bob@example.com", "Noor")}
+	must(t, do(t, e.ana, "PUT", srv.URL+"/api/me/username", `{"username":"nia"}`), 204)
 	must(t, do(t, e.ana, "PUT", srv.URL+"/api/me/visibility", `{"public":true,"share_activity":true,"bio":""}`), 204)
-	must(t, do(t, e.bob, "PUT", srv.URL+"/api/me/username", `{"username":"nbob"}`), 204)
+	must(t, do(t, e.bob, "PUT", srv.URL+"/api/me/username", `{"username":"noor"}`), 204)
 	return e
 }
 
@@ -121,13 +121,13 @@ func unread(t *testing.T, c *http.Client, url string) int {
 
 func TestFollowAndLikeNotifyOnce(t *testing.T) {
 	e := setup(t)
-	must(t, do(t, e.bob, "PUT", e.srv.URL+"/api/u/nana/follow", ""), 204)
-	must(t, do(t, e.bob, "DELETE", e.srv.URL+"/api/u/nana/follow", ""), 204)
-	must(t, do(t, e.bob, "PUT", e.srv.URL+"/api/u/nana/follow", ""), 204)
+	must(t, do(t, e.bob, "PUT", e.srv.URL+"/api/u/nia/follow", ""), 204)
+	must(t, do(t, e.bob, "DELETE", e.srv.URL+"/api/u/nia/follow", ""), 204)
+	must(t, do(t, e.bob, "PUT", e.srv.URL+"/api/u/nia/follow", ""), 204)
 	var anaID int64
-	e.pool.QueryRow(context.Background(), `select id from users where username = 'nana'`).Scan(&anaID)
+	e.pool.QueryRow(context.Background(), `select id from users where username = 'nia'`).Scan(&anaID)
 	e.pool.Exec(context.Background(), `insert into ratings (user_id, kind, tmdb_id, stars, review, public) values ($1, 'movie', 9202, 4, 'Fine.', true)`, anaID)
-	must(t, do(t, e.bob, "PUT", e.srv.URL+"/api/reviews/nana/movie/9202/like", ""), 204)
+	must(t, do(t, e.bob, "PUT", e.srv.URL+"/api/reviews/nia/movie/9202/like", ""), 204)
 	if n := unread(t, e.ana, e.srv.URL); n != 2 {
 		t.Fatalf("unread: %d", n)
 	}
@@ -135,10 +135,10 @@ func TestFollowAndLikeNotifyOnce(t *testing.T) {
 	if len(items) != 2 {
 		t.Fatalf("items: %+v", items)
 	}
-	if items[0].Text != "Bob liked your review of Someday" || items[0].Link != "/title/movie/9202" {
+	if items[0].Text != "Noor liked your review of Someday" || items[0].Link != "/title/movie/9202" {
 		t.Fatalf("like: %+v", items[0])
 	}
-	if items[1].Text != "Bob started following you" || items[1].Link != "/u/nbob" {
+	if items[1].Text != "Noor started following you" || items[1].Link != "/u/noor" {
 		t.Fatalf("follow: %+v", items[1])
 	}
 	must(t, do(t, e.ana, "PUT", e.srv.URL+"/api/notifications/read", ""), 204)
@@ -166,7 +166,7 @@ func TestWatchlistReleaseNotifies(t *testing.T) {
 func TestSocialNotificationsCanBeSwitchedOff(t *testing.T) {
 	e := setup(t)
 	must(t, do(t, e.ana, "PUT", e.srv.URL+"/api/notifications/settings", `{"social":false,"releases":true}`), 204)
-	must(t, do(t, e.bob, "PUT", e.srv.URL+"/api/u/nana/follow", ""), 204)
+	must(t, do(t, e.bob, "PUT", e.srv.URL+"/api/u/nia/follow", ""), 204)
 	if n := unread(t, e.ana, e.srv.URL); n != 0 {
 		t.Fatalf("social off but notified: %d", n)
 	}

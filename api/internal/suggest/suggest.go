@@ -335,6 +335,9 @@ func (s *Service) handleMood(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, http.StatusBadGateway, "could not find anything right now")
 		return
 	}
+	if catalog.SafeMode(r) {
+		out.Results = s.catalog.Safe(r.Context(), out.Results)
+	}
 	httpx.JSON(w, http.StatusOK, out)
 }
 
@@ -352,6 +355,15 @@ func (s *Service) handleSuggest(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		httpx.Error(w, http.StatusBadGateway, "could not find anything right now")
 		return
+	}
+	if catalog.SafeMode(r) {
+		var picks []Pick
+		for _, pk := range out.Picks {
+			if len(s.catalog.Safe(r.Context(), []tmdb.Title{pk.Title})) > 0 {
+				picks = append(picks, pk)
+			}
+		}
+		out.Picks = picks
 	}
 	httpx.JSON(w, http.StatusOK, out)
 }

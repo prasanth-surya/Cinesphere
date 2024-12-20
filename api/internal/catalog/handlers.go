@@ -35,6 +35,9 @@ func (s *Service) handleExtras(w http.ResponseWriter, r *http.Request) {
 		upstream(w, err)
 		return
 	}
+	if SafeMode(r) {
+		e.Similar = s.Safe(r.Context(), e.Similar)
+	}
 	httpx.JSON(w, http.StatusOK, e)
 }
 
@@ -121,6 +124,9 @@ func (s *Service) handleBrowse(w http.ResponseWriter, r *http.Request) {
 		upstream(w, err)
 		return
 	}
+	if SafeMode(r) {
+		page.Results = s.Safe(r.Context(), page.Results)
+	}
 	httpx.JSON(w, http.StatusOK, page)
 }
 
@@ -139,6 +145,9 @@ func (s *Service) handleSearch(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		upstream(w, err)
 		return
+	}
+	if SafeMode(r) {
+		page.Results = s.Safe(r.Context(), page.Results)
 	}
 	httpx.JSON(w, http.StatusOK, page)
 }
@@ -199,5 +208,9 @@ func (s *Service) handlePerson(w http.ResponseWriter, r *http.Request) {
 	}
 	s.remember(r.Context(), p.Cast)
 	s.remember(r.Context(), p.Crew)
+	if SafeMode(r) {
+		p.Cast = s.Safe(r.Context(), p.Cast)
+		p.Crew = s.Safe(r.Context(), p.Crew)
+	}
 	httpx.JSON(w, http.StatusOK, p)
 }
