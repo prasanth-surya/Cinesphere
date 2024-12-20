@@ -11,6 +11,7 @@ import { VerdictButtons } from '../components/VerdictButtons'
 import { useWatchlist, useWatchlistActions } from '../library'
 import { TitleExtras, TitleFacts } from './TitleExtras'
 import { usePageTitle } from '../title'
+import { adultRated, useSafeMode } from '../safe'
 
 export function TitlePage() {
   const { kind = 'movie', id = '' } = useParams()
@@ -21,6 +22,7 @@ export function TitlePage() {
   const { data: user } = useUser()
   const watchlist = useWatchlist(!!user)
   const { add, remove, watched } = useWatchlistActions()
+  const [safe, setSafe] = useSafeMode()
   usePageTitle(title.data?.title)
 
   if (title.isPending)
@@ -36,6 +38,22 @@ export function TitlePage() {
     )
   if (title.isError || !title.data) return <p className="error">That title could not be found.</p>
   const t = title.data
+  if (safe && extras.data && adultRated(extras.data.certification)) {
+    return (
+      <div className="empty curtain">
+        <h2>Rated {extras.data.certification}</h2>
+        <p className="muted">{t.title} is rated for adults, so safe mode keeps it hidden.</p>
+        <div className="shelf-row" style={{ justifyContent: 'center' }}>
+          <Link to="/" className="btn btn-ghost">
+            Back home
+          </Link>
+          <button className="btn" onClick={() => setSafe(false)}>
+            Switch safe mode off
+          </button>
+        </div>
+      </div>
+    )
+  }
   const names = (genres.data?.[t.kind] ?? []).filter((g) => t.genre_ids.includes(g.id)).map((g) => g.name)
   const lang = languages.data?.find((l) => l.iso_639_1 === t.original_language)?.english_name
 

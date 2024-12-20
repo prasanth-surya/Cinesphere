@@ -3,6 +3,7 @@ import { useState, type FormEvent } from 'react'
 import { useSignOut, useUser } from './auth'
 import { Logo } from './components/Logo'
 import { Bell } from './components/Bell'
+import { SafeSwitch } from './components/SafeSwitch'
 
 export function App() {
   const { data: user, isPending } = useUser()
@@ -39,6 +40,7 @@ export function App() {
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search" aria-label="Search" />
         </form>
         <div className="account">
+          <SafeSwitch />
           {isPending ? null : user ? (
             <>
               <Bell />
