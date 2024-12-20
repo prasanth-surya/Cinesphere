@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/prasanth-surya/Cinesphere/api/internal/auth"
@@ -68,14 +69,26 @@ type Review struct {
 	LikedByMe  bool       `json:"liked_by_me"`
 }
 
+// Notifier hears about the moments worth telling someone about.
+type Notifier interface {
+	Followed(ctx context.Context, followerID, userID int64) error
+	Liked(ctx context.Context, likerID, authorID int64, kind string, tmdbID int) error
+}
+
 type Service struct {
 	db      *pgxpool.Pool
 	auth    *auth.Service
 	catalog *catalog.Service
+	notify  Notifier
 }
 
 func New(db *pgxpool.Pool, a *auth.Service, c *catalog.Service) *Service {
 	return &Service{db: db, auth: a, catalog: c}
+}
+
+func (s *Service) WithNotifier(n Notifier) *Service {
+	s.notify = n
+	return s
 }
 
 // Me is the social side of one's own account, as settings show it.
@@ -235,7 +248,11 @@ func (s *Service) Follow(ctx context.Context, userID, targetID int64, follow boo
 	}
 	var err error
 	if follow {
-		_, err = s.db.Exec(ctx, `insert into follows (follower_id, followed_id) values ($1, $2) on conflict do nothing`, userID, targetID)
+		var tag pgconn.CommandTag
+		tag, err = s.db.Exec(ctx, `insert into follows (follower_id, followed_id) values ($1, $2) on conflict do nothing`, userID, targetID)
+		if err == nil && tag.RowsAffected() > 0 && s.notify != nil {
+			s.notify.Followed(ctx, userID, targetID)
+		}
 	} else {
 		_, err = s.db.Exec(ctx, `delete from follows where follower_id = $1 and followed_id = $2`, userID, targetID)
 	}
@@ -276,7 +293,11 @@ func (s *Service) Report(ctx context.Context, userID, aboutID int64, kind string
 func (s *Service) LikeReview(ctx context.Context, userID, authorID int64, kind string, tmdbID int, like bool) error {
 	var err error
 	if like {
-		_, err = s.db.Exec(ctx, `insert into review_likes (user_id, author_id, kind, tmdb_id) values ($1, $2, $3, $4) on conflict do nothing`, userID, authorID, kind, tmdbID)
+		var tag pgconn.CommandTag
+		tag, err = s.db.Exec(ctx, `insert into review_likes (user_id, author_id, kind, tmdb_id) values ($1, $2, $3, $4) on conflict do nothing`, userID, authorID, kind, tmdbID)
+		if err == nil && tag.RowsAffected() > 0 && s.notify != nil && userID != authorID {
+			s.notify.Liked(ctx, userID, authorID, kind, tmdbID)
+		}
 	} else {
 		_, err = s.db.Exec(ctx, `delete from review_likes where user_id = $1 and author_id = $2 and kind = $3 and tmdb_id = $4`, userID, authorID, kind, tmdbID)
 	}
