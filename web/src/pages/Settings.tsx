@@ -7,6 +7,7 @@ import { featuredLanguages, orderLanguages, useGenres, useLanguages } from '../c
 import { Chips } from '../components/Chips'
 import { FavouritePicker } from '../components/FavouritePicker'
 import { PublicProfileCard } from '../components/PublicProfileCard'
+import { NotificationsCard } from '../components/NotificationsCard'
 import { label, useOptions, useProfile, useSaveProfile, type Profile } from '../profile'
 import { Loading } from '../components/Loading'
 import { usePageTitle } from '../title'
@@ -50,6 +51,7 @@ export function Settings() {
       <p className="muted">Change anything here and the picks follow.</p>
       <Account name={user.name} email={user.email} />
       <PublicProfileCard />
+      <NotificationsCard />
       <section className="card">
         <h2>Languages</h2>
         <Chips options={(allLanguages ? orderLanguages(languages.data) : featuredLanguages(languages.data, p.languages)).map((l) => l.iso_639_1)} value={p.languages} onChange={(languages) => set({ languages })} labelOf={langName} />
