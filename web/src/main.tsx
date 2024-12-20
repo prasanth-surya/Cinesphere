@@ -22,6 +22,7 @@ import { Recap } from './pages/Recap'
 import { NotFound } from './pages/NotFound'
 import { Social } from './pages/Social'
 import { Profile } from './pages/Profile'
+import { Notifications } from './pages/Notifications'
 import './index.css'
 
 const queryClient = new QueryClient({
@@ -53,6 +54,7 @@ const router = createBrowserRouter([
       { path: 'recap/:year?', element: <Recap /> },
       { path: 'social', element: <Social /> },
       { path: 'u/:username', element: <Profile /> },
+      { path: 'notifications', element: <Notifications /> },
       { path: '*', element: <NotFound /> },
     ],
   },

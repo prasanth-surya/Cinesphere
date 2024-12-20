@@ -2,6 +2,7 @@ import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { useState, type FormEvent } from 'react'
 import { useSignOut, useUser } from './auth'
 import { Logo } from './components/Logo'
+import { Bell } from './components/Bell'
 
 export function App() {
   const { data: user, isPending } = useUser()
@@ -40,6 +41,7 @@ export function App() {
         <div className="account">
           {isPending ? null : user ? (
             <>
+              <Bell />
               <NavLink to="/settings" className="muted">
                 {user.name}
               </NavLink>
