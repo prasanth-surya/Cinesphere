@@ -1,0 +1,112 @@
+package home
+
+import (
+	"context"
+	"net/http"
+	"strconv"
+	"sync"
+	"time"
+
+	"github.com/prasanth-surya/Cinesphere/api/internal/httpx"
+	"github.com/prasanth-surya/Cinesphere/api/internal/profile"
+	"github.com/prasanth-surya/Cinesphere/api/internal/suggest"
+	"github.com/prasanth-surya/Cinesphere/api/internal/tmdb"
+)
+
+// Art is a backdrop for every tile a person can pick: genres, moods and
+// storytelling styles. Built once a day from the most popular titles.
+type Art struct {
+	Genres map[string]string `json:"genres"`
+	Moods  map[string]string `json:"moods"`
+	Styles map[string]string `json:"styles"`
+}
+
+func (s *Service) Art(ctx context.Context) (Art, error) {
+	s.artMu.Lock()
+	if s.art != nil && time.Since(s.artAt) < 24*time.Hour {
+		a := *s.art
+		s.artMu.Unlock()
+		return a, nil
+	}
+	s.artMu.Unlock()
+
+	art := Art{Genres: map[string]string{}, Moods: map[string]string{}, Styles: map[string]string{}}
+	var mu sync.Mutex
+	var wg sync.WaitGroup
+	slots := make(chan struct{}, 4)
+	fetch := func(kind string, into map[string]string, key string, params func() tmdb.DiscoverParams, pick int) {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			slots <- struct{}{}
+			defer func() { <-slots }()
+			p := params()
+			if len(p.Genres) == 0 && len(p.Keywords) == 0 {
+				return
+			}
+			page, err := s.tmdb.Discover(ctx, kind, p)
+			if err != nil {
+				// TMDB sometimes refuses a burst; one more try after a breath.
+				time.Sleep(700 * time.Millisecond)
+				if page, err = s.tmdb.Discover(ctx, kind, p); err != nil {
+					return
+				}
+			}
+			var withArt []string
+			for _, t := range page.Results {
+				if t.BackdropPath != "" {
+					withArt = append(withArt, t.BackdropPath)
+				}
+			}
+			if len(withArt) == 0 {
+				return
+			}
+			mu.Lock()
+			into[key] = withArt[pick%len(withArt)]
+			mu.Unlock()
+		}()
+	}
+	// Movie genres first; the genres only series have come from series.
+	seen := map[int]bool{}
+	for _, kind := range []string{"movie", "tv"} {
+		genres, _ := s.catalog.Genres(ctx, kind)
+		for _, g := range genres {
+			if seen[g.ID] {
+				continue
+			}
+			seen[g.ID] = true
+			id, kind := g.ID, kind
+			fetch(kind, art.Genres, strconv.Itoa(id), func() tmdb.DiscoverParams {
+				return tmdb.DiscoverParams{Genres: []int{id}, SortBy: "popularity.desc", MinVotes: 300}
+			}, id%3)
+		}
+	}
+	for i, mood := range profile.Moods {
+		mood := mood
+		fetch("movie", art.Moods, mood, func() tmdb.DiscoverParams {
+			return tmdb.DiscoverParams{Genres: suggest.MoodGenres[mood], SortBy: "popularity.desc", MinVotes: 1000}
+		}, i)
+	}
+	for i, style := range profile.Styles {
+		style := style
+		fetch("movie", art.Styles, style, func() tmdb.DiscoverParams {
+			return tmdb.DiscoverParams{Keywords: s.styles.For(ctx, []string{style}), SortBy: "popularity.desc", MinVotes: 300}
+		}, i)
+	}
+	wg.Wait()
+
+	s.artMu.Lock()
+	s.art, s.artAt = &art, time.Now()
+	s.artMu.Unlock()
+	return art, nil
+}
+
+func (s *Service) handleArt(w http.ResponseWriter, r *http.Request) {
+	art, err := s.Art(r.Context())
+	if err != nil {
+		httpx.Error(w, http.StatusBadGateway, "could not load the pictures")
+		return
+	}
+	w.Header().Set("Cache-Control", "public, max-age=3600")
+	httpx.JSON(w, http.StatusOK, art)
+}

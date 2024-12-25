@@ -24,7 +24,8 @@ import (
 
 // TMDB genre ids that fit each mood. Movies and tv share most ids; where
 // tv differs (action/adventure, sci-fi/fantasy) the tv id is listed too.
-var moodGenres = map[string][]int{
+// MoodGenres is what each mood means in TMDB genres, any of them.
+var MoodGenres = map[string][]int{
 	"light":      {35, 16, 10751, 10402},
 	"thrilling":  {53, 28, 80, 9648, 10759},
 	"emotional":  {18, 10749},
@@ -73,7 +74,7 @@ var Moods = []string{"light", "thrilling", "emotional", "thoughtful", "scary", "
 // ByMood is "explore by mood": the mood's genres, the profile's languages
 // when signed in, popular first, nothing already watched or turned down.
 func (s *Service) ByMood(ctx context.Context, userID int64, mood, kind string, page int) (tmdb.Page, error) {
-	genres, ok := moodGenres[mood]
+	genres, ok := MoodGenres[mood]
 	if !ok || !catalog.ValidKind(kind) {
 		return tmdb.Page{}, ErrBadAnswers
 	}
@@ -113,7 +114,7 @@ func scoredOf(ts []tmdb.Title) []scored {
 }
 
 func (s *Service) Suggest(ctx context.Context, userID int64, a Answers) (Suggestion, error) {
-	if _, ok := moodGenres[a.Mood]; !ok || !containsString(profile.TimeOptions, a.Time) {
+	if _, ok := MoodGenres[a.Mood]; !ok || !containsString(profile.TimeOptions, a.Time) {
 		return Suggestion{}, ErrBadAnswers
 	}
 	prof, err := s.profile.Get(ctx, userID)
@@ -145,7 +146,7 @@ func (s *Service) Suggest(ctx context.Context, userID int64, a Answers) (Suggest
 	for _, kind := range kinds {
 		for _, lang := range languages {
 			page, err := s.catalog.Browse(ctx, kind, tmdb.DiscoverParams{
-				Genres:   pickGenres(moodGenres[a.Mood], kind),
+				Genres:   pickGenres(MoodGenres[a.Mood], kind),
 				Language: lang,
 				SortBy:   "popularity.desc",
 				Page:     1 + s.rand.Intn(3),
@@ -242,7 +243,7 @@ func score(t tmdb.Title, prof profile.Profile, a Answers) float64 {
 		if containsInt(prof.Genres, g) {
 			s += 1.5
 		}
-		if containsInt(moodGenres[a.Mood], g) {
+		if containsInt(MoodGenres[a.Mood], g) {
 			s += 1
 		}
 	}

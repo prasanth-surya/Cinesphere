@@ -61,7 +61,11 @@ func main() {
 	notifier.Routes(mux)
 	social.New(pool, authSvc, cat).WithNotifier(notifier).Routes(mux)
 	suggest.New(pool, authSvc, cat, prof).Routes(mux)
-	home.New(pool, authSvc, cat, prof, client, cfg.Country).Routes(mux)
+	homeSvc := home.New(pool, authSvc, cat, prof, client, cfg.Country)
+	homeSvc.Routes(mux)
+	if cfg.TMDBKey != "" {
+		go homeSvc.Art(ctx) // warm the tile pictures so onboarding never waits
+	}
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(map[string]string{"status": "ok"})

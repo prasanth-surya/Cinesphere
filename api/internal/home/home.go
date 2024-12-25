@@ -43,6 +43,10 @@ type Service struct {
 	mu     sync.Mutex
 	cache  map[string]cached
 	styles *styleKeywords
+
+	artMu sync.Mutex
+	art   *Art
+	artAt time.Time
 }
 
 type cached struct {
@@ -476,6 +480,7 @@ func reason(prof profile.Profile) string {
 
 func (s *Service) Routes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/home", s.handleHome)
+	mux.HandleFunc("GET /api/art", s.handleArt)
 }
 
 // Works signed out too, with just the public rows.

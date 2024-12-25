@@ -24,7 +24,7 @@ import (
 func titles(prefix string, n int, lang string, genre int, votes int) string {
 	parts := []string{}
 	for i := 1; i <= n; i++ {
-		parts = append(parts, `{"id":`+itoa(i)+`,"title":"`+prefix+itoa(i)+`","poster_path":"/p.jpg","original_language":"`+lang+`","genre_ids":[`+itoa(genre)+`],"vote_average":7.5,"vote_count":`+itoa(votes)+`}`)
+		parts = append(parts, `{"id":`+itoa(i)+`,"title":"`+prefix+itoa(i)+`","poster_path":"/p.jpg","backdrop_path":"/b.jpg","original_language":"`+lang+`","genre_ids":[`+itoa(genre)+`],"vote_average":7.5,"vote_count":`+itoa(votes)+`}`)
 	}
 	return `{"page":1,"total_pages":1,"total_results":` + itoa(n) + `,"results":[` + strings.Join(parts, ",") + `]}`
 }
@@ -62,12 +62,12 @@ func setup(t *testing.T) (*httptest.Server, *http.Client, *[]string) {
 		case r.URL.Path == "/discover/movie":
 			// Two dramas and two comedies, same votes, so only taste can order them.
 			w.Write([]byte(`{"page":1,"results":[
-			  {"id":11,"title":"Drama1","poster_path":"/p.jpg","original_language":"te","genre_ids":[18],"vote_average":7,"vote_count":500},
-			  {"id":12,"title":"Comedy1","poster_path":"/p.jpg","original_language":"te","genre_ids":[35],"vote_average":7,"vote_count":500},
-			  {"id":13,"title":"Drama2","poster_path":"/p.jpg","original_language":"te","genre_ids":[18],"vote_average":7,"vote_count":500},
-			  {"id":14,"title":"Comedy2","poster_path":"/p.jpg","original_language":"te","genre_ids":[35],"vote_average":7,"vote_count":500},
-			  {"id":15,"title":"Drama3","poster_path":"/p.jpg","original_language":"te","genre_ids":[18],"vote_average":7,"vote_count":500},
-			  {"id":16,"title":"Comedy3","poster_path":"/p.jpg","original_language":"te","genre_ids":[35],"vote_average":7,"vote_count":500}]}`))
+			  {"id":11,"title":"Drama1","poster_path":"/p.jpg","backdrop_path":"/b.jpg","original_language":"te","genre_ids":[18],"vote_average":7,"vote_count":500},
+			  {"id":12,"title":"Comedy1","poster_path":"/p.jpg","backdrop_path":"/b.jpg","original_language":"te","genre_ids":[35],"vote_average":7,"vote_count":500},
+			  {"id":13,"title":"Drama2","poster_path":"/p.jpg","backdrop_path":"/b.jpg","original_language":"te","genre_ids":[18],"vote_average":7,"vote_count":500},
+			  {"id":14,"title":"Comedy2","poster_path":"/p.jpg","backdrop_path":"/b.jpg","original_language":"te","genre_ids":[35],"vote_average":7,"vote_count":500},
+			  {"id":15,"title":"Drama3","poster_path":"/p.jpg","backdrop_path":"/b.jpg","original_language":"te","genre_ids":[18],"vote_average":7,"vote_count":500},
+			  {"id":16,"title":"Comedy3","poster_path":"/p.jpg","backdrop_path":"/b.jpg","original_language":"te","genre_ids":[35],"vote_average":7,"vote_count":500}]}`))
 		case r.URL.Path == "/movie/9003":
 			w.Write([]byte(`{"id":9003,"title":"Loved comedy","poster_path":"/p.jpg","genres":[{"id":35,"name":"Comedy"}]}`))
 		case r.URL.Path == "/discover/tv":
