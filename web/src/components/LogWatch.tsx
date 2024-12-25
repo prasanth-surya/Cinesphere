@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { useDiaryActions } from '../diary'
+import { DatePicker, isoDate } from './DatePicker'
 
-const today = () => new Date().toISOString().slice(0, 10)
+const today = () => isoDate(new Date())
 
 // "I watched this": a date, an optional note, one button.
 export function LogWatch({ kind, id, onDone }: { kind: string; id: number; onDone?: () => void }) {
@@ -34,7 +35,7 @@ export function LogWatch({ kind, id, onDone }: { kind: string; id: number; onDon
     >
       <label>
         When
-        <input type="date" value={date} max={today()} onChange={(e) => setDate(e.target.value)} />
+        <DatePicker value={date} max={today()} onChange={setDate} label="When" />
       </label>
       <label>
         A note for yourself
