@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
-import { api, type Page } from '../api'
+import { api, poster, type Page } from '../api'
+import { useArt } from '../art'
 import { TitleCard } from '../components/TitleCard'
 import { label } from '../profile'
 import { usePageTitle } from '../title'
@@ -22,6 +23,7 @@ export function Mood() {
   const mood = moods.includes(sp.get('mood') ?? '') ? sp.get('mood')! : ''
   const kind = sp.get('kind') === 'tv' ? 'tv' : 'movie'
   const page = Number(sp.get('page') ?? 1)
+  const art = useArt()
   const results = useQuery({
     queryKey: ['mood', mood, kind, page],
     queryFn: () => api.get<Page>(`/api/mood/${mood}?kind=${kind}&page=${page}`),
@@ -39,9 +41,9 @@ export function Mood() {
       <h1>What are you in the mood for?</h1>
       <div className="mood-grid">
         {moods.map((m) => (
-          <button key={m} className={`mood ${mood === m ? 'on' : ''}`} onClick={() => set({ mood: m })}>
+          <button key={m} className={`mood ${mood === m ? 'on' : ''} ${art.data?.moods[m] ? 'has-image' : ''}`} style={art.data?.moods[m] ? { backgroundImage: `url(${poster(art.data.moods[m], 'w500')})` } : undefined} onClick={() => set({ mood: m })}>
             <span className="mood-name">{label('moods', m)}</span>
-            <span className="muted small">{blurb[m]}</span>
+            <span className="mood-blurb">{blurb[m]}</span>
           </button>
         ))}
       </div>
