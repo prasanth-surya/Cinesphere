@@ -3,6 +3,9 @@ import { Navigate, useNavigate } from 'react-router-dom'
 import { useUser } from '../auth'
 import { featuredLanguages, orderLanguages, useGenres, useLanguages } from '../catalog'
 import { Chips } from '../components/Chips'
+import { Tiles } from '../components/Tiles'
+import { useArt } from '../art'
+import { languageTiles, optionTiles, styleBlurb } from '../tiles'
 import { FavouritePicker } from '../components/FavouritePicker'
 import { label, useOptions, useProfile, useSaveProfile, type Profile } from '../profile'
 import { Loading } from '../components/Loading'
@@ -13,6 +16,7 @@ export function Onboarding() {
   const genres = useGenres()
   const languages = useLanguages()
   const options = useOptions()
+  const art = useArt()
   const navigate = useNavigate()
   const [step, setStep] = useState(0)
   const [draft, setDraft] = useState<Profile | null>(null)
@@ -37,12 +41,7 @@ export function Onboarding() {
       hint: 'Pick as many as you like.',
       body: (
         <>
-          <Chips
-            options={(allLanguages ? orderLanguages(languages.data) : featuredLanguages(languages.data, p.languages)).map((l) => l.iso_639_1)}
-            value={p.languages}
-            onChange={(languages) => set({ languages })}
-            labelOf={langName}
-          />
+          <Tiles tiles={languageTiles(allLanguages ? orderLanguages(languages.data) : featuredLanguages(languages.data, p.languages))} value={p.languages} onChange={(languages) => set({ languages })} />
           {!allLanguages && (
             <button className="btn btn-ghost small" style={{ marginTop: '0.75rem' }} onClick={() => setAllLanguages(true)}>
               Show all languages
@@ -55,7 +54,7 @@ export function Onboarding() {
     {
       title: 'What do you usually go for?',
       hint: 'Genres you enjoy most.',
-      body: <Chips options={allGenres.map((g) => String(g.id))} value={p.genres.map(String)} onChange={(v) => set({ genres: v.map(Number) })} labelOf={genreName} />,
+      body: <Tiles tiles={allGenres.map((g) => ({ key: String(g.id), label: g.name, image: art.data?.genres[String(g.id)] }))} value={p.genres.map(String)} onChange={(v) => set({ genres: v.map(Number) })} />,
       ok: p.genres.length > 0,
     },
     {
@@ -68,7 +67,7 @@ export function Onboarding() {
     {
       title: 'How do you like a story told?',
       hint: 'Optional. Pick what sounds like you.',
-      body: <Chips options={o.styles} value={p.styles} onChange={(styles) => set({ styles })} labelOf={(v) => label('styles', v)} />,
+      body: <Tiles tiles={o.styles.map((st) => ({ key: st, label: label('styles', st), sub: styleBlurb[st], image: art.data?.styles[st] }))} value={p.styles} onChange={(styles) => set({ styles })} />,
       ok: true,
       skippable: true,
     },
@@ -77,26 +76,26 @@ export function Onboarding() {
       body: (
         <div className="question-list">
           <Q title="Movies, series, or both?">
-            <Chips options={o.kinds} value={p.kinds} onChange={(kinds) => set({ kinds })} labelOf={(v) => label('kinds', v)} />
+            <Tiles compact tiles={optionTiles('kinds', o.kinds)} value={p.kinds} onChange={(kinds) => set({ kinds })} />
           </Q>
           <Q title="How much time do you usually have?">
-            <Chips one options={o.time} value={p.time_per_day ? [p.time_per_day] : []} onChange={([v]) => set({ time_per_day: v })} labelOf={(v) => label('time', v)} />
+            <Tiles compact one tiles={optionTiles('time', o.time)} value={p.time_per_day ? [p.time_per_day] : []} onChange={([v]) => set({ time_per_day: v })} />
           </Q>
           <Q title="Runtime you prefer">
-            <Chips one options={o.runtime} value={p.runtime ? [p.runtime] : []} onChange={([v]) => set({ runtime: v })} labelOf={(v) => label('runtime', v)} />
+            <Tiles compact one tiles={optionTiles('runtime', o.runtime)} value={p.runtime ? [p.runtime] : []} onChange={([v]) => set({ runtime: v })} />
           </Q>
           <Q title="Classics or modern?">
-            <Chips one options={o.era} value={p.era ? [p.era] : []} onChange={([v]) => set({ era: v })} labelOf={(v) => label('era', v)} />
+            <Tiles compact one tiles={optionTiles('era', o.era)} value={p.era ? [p.era] : []} onChange={([v]) => set({ era: v })} />
           </Q>
           <Q title="Popular or hidden gems?">
-            <Chips one options={o.reach} value={p.reach ? [p.reach] : []} onChange={([v]) => set({ reach: v })} labelOf={(v) => label('reach', v)} />
+            <Tiles compact one tiles={optionTiles('reach', o.reach)} value={p.reach ? [p.reach] : []} onChange={([v]) => set({ reach: v })} />
           </Q>
           <Q title="Original audio or dubbed?">
-            <Chips one options={o.audio} value={p.audio ? [p.audio] : []} onChange={([v]) => set({ audio: v })} labelOf={(v) => label('audio', v)} />
+            <Tiles compact one tiles={optionTiles('audio', o.audio)} value={p.audio ? [p.audio] : []} onChange={([v]) => set({ audio: v })} />
           </Q>
           {p.kinds.includes('tv') && (
             <Q title="Shows that have finished, or still running?">
-              <Chips one options={o.show_status} value={p.show_status ? [p.show_status] : []} onChange={([v]) => set({ show_status: v })} labelOf={(v) => label('show_status', v)} />
+              <Tiles compact one tiles={optionTiles('show_status', o.show_status)} value={p.show_status ? [p.show_status] : []} onChange={([v]) => set({ show_status: v })} />
             </Q>
           )}
         </div>
@@ -130,9 +129,11 @@ export function Onboarding() {
 
   return (
     <div className="card onboarding">
-      <p className="muted small">
-        Step {step + 1} of {steps.length}
-      </p>
+      <div className="progress" aria-label={`Step ${step + 1} of ${steps.length}`}>
+        {steps.map((_, i) => (
+          <span key={i} className={i <= step ? 'done' : ''} />
+        ))}
+      </div>
       <h1>{current.title}</h1>
       {current.hint && <p className="muted">{current.hint}</p>}
       {current.body}

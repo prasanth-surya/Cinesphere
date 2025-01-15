@@ -571,8 +571,27 @@ textarea:focus {
 }
 
 .onboarding {
-  max-width: 720px;
+  max-width: 960px;
   margin: 1rem auto;
+  padding: 1.75rem;
+}
+
+.progress {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 1.25rem;
+}
+
+.progress span {
+  flex: 1;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--line);
+  transition: background 0.2s;
+}
+
+.progress span.done {
+  background: var(--gold);
 }
 
 .onboarding-actions {
@@ -1363,32 +1382,61 @@ label.inline {
 }
 
 .mood {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 0.2rem;
+  justify-content: flex-end;
+  gap: 0.15rem;
+  min-height: 120px;
   padding: 0.9rem 1rem;
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--bg-raised);
+  background-size: cover;
+  background-position: center;
   color: var(--text);
   font: inherit;
   text-align: left;
   cursor: pointer;
-  transition: border-color 0.15s, background 0.15s;
+  overflow: hidden;
+  transition: border-color 0.15s, transform 0.15s;
+}
+
+.mood.has-image::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, rgba(12, 12, 16, 0.95) 20%, rgba(12, 12, 16, 0.35) 70%, rgba(12, 12, 16, 0.15));
+  transition: background 0.15s;
+}
+
+.mood > * {
+  position: relative;
 }
 
 .mood:hover {
-  background: var(--bg-hover);
+  border-color: var(--accent);
+  transform: translateY(-2px);
 }
 
 .mood.on {
-  border-color: var(--accent);
-  background: var(--accent-soft);
+  border-color: var(--gold);
+  box-shadow: 0 0 0 1px var(--gold);
 }
 
 .mood-name {
   font-weight: 600;
+  font-size: 1.05rem;
+}
+
+.mood-blurb {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.mood.has-image .mood-blurb {
+  color: #c9c4d6;
 }
 
 .quick-links {
@@ -1926,4 +1974,129 @@ label.inline {
   display: flex;
   justify-content: flex-end;
   margin-top: 0.4rem;
+}
+
+/* Tiles */
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 0.75rem;
+}
+
+.tiles.compact {
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 0.5rem;
+}
+
+.tile-pick {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: flex-start;
+  min-height: 112px;
+  padding: 0.8rem 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg);
+  background-size: cover;
+  background-position: center;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+  transition: border-color 0.15s, transform 0.15s, box-shadow 0.15s;
+}
+
+.tiles.compact .tile-pick {
+  min-height: 0;
+  padding: 0.7rem 0.9rem;
+}
+
+.tile-pick.has-image::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, rgba(12, 12, 16, 0.95) 15%, rgba(12, 12, 16, 0.4) 60%, rgba(12, 12, 16, 0.2));
+  transition: background 0.15s;
+}
+
+.tile-pick > * {
+  position: relative;
+}
+
+.tile-pick:hover {
+  border-color: var(--accent);
+  transform: translateY(-2px);
+}
+
+.tile-pick.on {
+  border-color: var(--gold);
+  box-shadow: 0 0 0 1px var(--gold);
+}
+
+.tile-pick.on:not(.has-image) {
+  background: var(--accent-soft);
+}
+
+.tile-glyph {
+  position: absolute;
+  top: 0.6rem;
+  left: 0.9rem;
+  font-size: 2.4rem;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--gold);
+  opacity: 0.9;
+  font-family: Inter, 'Noto Sans', 'Noto Sans Telugu', 'Noto Sans Devanagari', 'Noto Sans Tamil', 'Noto Sans Malayalam', 'Noto Sans Kannada', 'Noto Sans KR', 'Noto Sans JP', system-ui, sans-serif;
+}
+
+.tile-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+
+.tile-label {
+  font-weight: 600;
+}
+
+.tile-sub {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.tile-pick.has-image .tile-sub {
+  color: #c9c4d6;
+}
+
+.tile-check {
+  position: absolute;
+  top: 0.55rem;
+  right: 0.55rem;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--gold);
+  color: var(--accent-ink);
+  opacity: 0;
+  transform: scale(0.6);
+  transition: opacity 0.15s, transform 0.15s;
+}
+
+.tile-pick.on .tile-check {
+  opacity: 1;
+  transform: scale(1);
+}
+
+@media (max-width: 600px) {
+  .tiles {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .onboarding {
+    padding: 1.1rem;
+  }
 }
