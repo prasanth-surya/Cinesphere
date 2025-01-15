@@ -35,6 +35,8 @@ func setup(t *testing.T) (*httptest.Server, *http.Client) {
 	pool.Exec(ctx, `delete from users where email = 'd@example.com'`)
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
+		case "/movie/7":
+			w.Write([]byte(`{"id":7,"title":"Soon","poster_path":"/x.jpg","genres":[],"release_date":"2099-01-01"}`))
 		case "/movie/5":
 			w.Write([]byte(`{"id":5,"title":"Film","genres":[]}`))
 		case "/tv/7":
@@ -156,4 +158,24 @@ func TestShowProgress(t *testing.T) {
 func itoa(n int64) string {
 	b, _ := json.Marshal(n)
 	return string(b)
+}
+
+// Nobody has seen a title that is not out yet, so it takes no watch or review.
+func TestUnreleasedTitlesCannotBeLoggedOrReviewed(t *testing.T) {
+	srv, c := setup(t)
+	res := do(t, c, "POST", srv.URL+"/api/diary", `{"kind":"movie","tmdb_id":7,"watched_on":"","note":""}`)
+	if res.StatusCode != 409 {
+		t.Fatalf("log: %d", res.StatusCode)
+	}
+	var e struct{ Error string }
+	json.NewDecoder(res.Body).Decode(&e)
+	res.Body.Close()
+	if e.Error != "Soon is not out until 1 Jan 2099" {
+		t.Fatalf("message: %q", e.Error)
+	}
+	res = do(t, c, "PUT", srv.URL+"/api/reviews/movie/7", `{"stars":4,"review":"Early.","spoilers":false,"public":true}`)
+	if res.StatusCode != 409 {
+		t.Fatalf("review: %d", res.StatusCode)
+	}
+	res.Body.Close()
 }

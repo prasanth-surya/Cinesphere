@@ -83,6 +83,9 @@ func (s *Service) Remove(ctx context.Context, userID int64, kind string, id int)
 func (s *Service) MarkWatched(ctx context.Context, userID int64, kind string, id int, watched bool) error {
 	var err error
 	if watched {
+		if err := s.catalog.Released(ctx, kind, id); err != nil {
+			return err
+		}
 		_, err = s.db.Exec(ctx,
 			`insert into watchlist (user_id, kind, tmdb_id, watched_at) values ($1, $2, $3, now())
 			 on conflict (user_id, kind, tmdb_id) do update set watched_at = now()`, userID, kind, id)
@@ -105,7 +108,7 @@ func (s *Service) Ratings(ctx context.Context, userID int64) ([]Rating, error) {
 func (s *Service) Rate(ctx context.Context, userID int64, kind string, id, stars int, note string) (Rating, error) {
 	// A rating always refers to a title the cache knows, so later sums over
 	// genres and languages have something to join on.
-	if _, err := s.catalog.Title(ctx, kind, id); err != nil {
+	if err := s.catalog.Released(ctx, kind, id); err != nil {
 		return Rating{}, err
 	}
 	var r Rating
@@ -192,7 +195,9 @@ func (s *Service) handleWatched(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, http.StatusBadRequest, "watched is required")
 		return
 	}
-	if err := s.MarkWatched(r.Context(), auth.UserFrom(r.Context()).ID, kind, id, in.Watched); err != nil {
+	if err := s.MarkWatched(r.Context(), auth.UserFrom(r.Context()).ID, kind, id, in.Watched); catalog.NotOut(w, err) {
+		return
+	} else if err != nil {
 		httpx.Error(w, http.StatusInternalServerError, "could not update")
 		return
 	}
@@ -223,6 +228,9 @@ func (s *Service) handleRate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rating, err := s.Rate(r.Context(), auth.UserFrom(r.Context()).ID, kind, id, in.Stars, in.Note)
+	if catalog.NotOut(w, err) {
+		return
+	}
 	var e *tmdb.Error
 	if errors.As(err, &e) && e.Status == http.StatusNotFound {
 		httpx.Error(w, http.StatusNotFound, "no such title")

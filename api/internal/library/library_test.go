@@ -34,6 +34,8 @@ func setup(t *testing.T) (*httptest.Server, *http.Client) {
 	pool.Exec(ctx, `delete from users where email = 'l@example.com'`)
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
+		case "/movie/7":
+			w.Write([]byte(`{"id":7,"title":"Soon","poster_path":"/x.jpg","genres":[],"release_date":"2099-01-01"}`))
 		case "/movie/5":
 			w.Write([]byte(`{"id":5,"title":"Film","genres":[]}`))
 		default:
@@ -120,5 +122,19 @@ func TestRatings(t *testing.T) {
 	json.NewDecoder(res.Body).Decode(&list)
 	if len(list) != 0 {
 		t.Fatalf("after unrate %+v", list)
+	}
+}
+
+// An unreleased title can wait on the watchlist but cannot be rated or watched.
+func TestUnreleasedTitlesCannotBeRatedOrWatched(t *testing.T) {
+	srv, c := setup(t)
+	if res := do(t, c, "PUT", srv.URL+"/api/watchlist/movie/7", ""); res.StatusCode != 204 {
+		t.Fatalf("add: %d", res.StatusCode)
+	}
+	if res := do(t, c, "PUT", srv.URL+"/api/watchlist/movie/7/watched", `{"watched":true}`); res.StatusCode != 409 {
+		t.Fatalf("watched: %d", res.StatusCode)
+	}
+	if res := do(t, c, "PUT", srv.URL+"/api/ratings/movie/7", `{"stars":5,"note":""}`); res.StatusCode != 409 {
+		t.Fatalf("rate: %d", res.StatusCode)
 	}
 }

@@ -58,7 +58,7 @@ func New(db *pgxpool.Pool, a *auth.Service, c *catalog.Service) *Service {
 // Log adds a diary entry and, for the shelf, marks the watchlist row
 // watched. A second entry for the same title is a rewatch.
 func (s *Service) Log(ctx context.Context, userID int64, kind string, id int, watchedOn, note string) (Entry, error) {
-	if _, err := s.catalog.Title(ctx, kind, id); err != nil {
+	if err := s.catalog.Released(ctx, kind, id); err != nil {
 		return Entry{}, err
 	}
 	day := time.Now()
@@ -134,6 +134,9 @@ func (s *Service) Note(ctx context.Context, userID, id int64, note string) error
 
 // Review writes the words beside an existing rating, or makes one.
 func (s *Service) Review(ctx context.Context, userID int64, kind string, id, stars int, review string, spoilers, public bool) (Review, error) {
+	if err := s.catalog.Released(ctx, kind, id); err != nil {
+		return Review{}, err
+	}
 	var r Review
 	err := s.db.QueryRow(ctx,
 		`insert into ratings (user_id, kind, tmdb_id, stars, review, spoilers, public)
@@ -271,6 +274,9 @@ func (s *Service) handleLog(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	e, err := s.Log(r.Context(), auth.UserFrom(r.Context()).ID, in.Kind, in.TmdbID, in.WatchedOn, in.Note)
+	if catalog.NotOut(w, err) {
+		return
+	}
 	if errors.Is(err, ErrBadDate) {
 		httpx.Error(w, http.StatusBadRequest, err.Error())
 		return
@@ -358,6 +364,9 @@ func (s *Service) handleReview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rv, err := s.Review(r.Context(), auth.UserFrom(r.Context()).ID, kind, id, in.Stars, in.Review, in.Spoilers, in.Public)
+	if catalog.NotOut(w, err) {
+		return
+	}
 	if err != nil {
 		httpx.Error(w, http.StatusInternalServerError, "could not save the review")
 		return
