@@ -125,7 +125,9 @@ func (s *Service) handleBrowse(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if SafeMode(r) {
+		before := len(page.Results)
 		page.Results = s.Safe(r.Context(), page.Results)
+		page.Hidden = before - len(page.Results)
 	}
 	httpx.JSON(w, http.StatusOK, page)
 }
@@ -147,7 +149,9 @@ func (s *Service) handleSearch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if SafeMode(r) {
+		before := len(page.Results)
 		page.Results = s.Safe(r.Context(), page.Results)
+		page.Hidden = before - len(page.Results)
 	}
 	httpx.JSON(w, http.StatusOK, page)
 }

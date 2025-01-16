@@ -109,6 +109,7 @@ type Title struct {
 
 type Page struct {
 	Page         int     `json:"page"`
+	Hidden       int     `json:"hidden,omitempty"` // dropped by safe mode
 	TotalPages   int     `json:"total_pages"`
 	TotalResults int     `json:"total_results"`
 	Results      []Title `json:"results"`

@@ -337,7 +337,9 @@ func (s *Service) handleMood(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if catalog.SafeMode(r) {
+		before := len(out.Results)
 		out.Results = s.catalog.Safe(r.Context(), out.Results)
+		out.Hidden = before - len(out.Results)
 	}
 	httpx.JSON(w, http.StatusOK, out)
 }

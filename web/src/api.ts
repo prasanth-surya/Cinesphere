@@ -50,6 +50,7 @@ export interface Title {
 
 export interface Page {
   page: number
+  hidden?: number
   total_pages: number
   total_results: number
   results: Title[]
