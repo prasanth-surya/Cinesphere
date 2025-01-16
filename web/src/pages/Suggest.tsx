@@ -1,9 +1,14 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { Link, Navigate } from 'react-router-dom'
 import { api, type Title } from '../api'
 import { useUser } from '../auth'
 import { TitleCard } from '../components/TitleCard'
+import { Modal } from '../components/Modal'
+import { Tiles } from '../components/Tiles'
+import { useArt } from '../art'
+import { optionTiles } from '../tiles'
+import { openOnboarding } from '../onboarding'
 import { label, useProfile } from '../profile'
 import { Loading } from '../components/Loading'
 import { usePageTitle } from '../title'
@@ -33,11 +38,16 @@ export function Suggest() {
     queryFn: () => api.get<{ moods: string[]; time: string[]; company: string[] }>('/api/suggest/questions'),
   })
   const [answers, setAnswers] = useState<{ mood?: string; time?: string; company?: string }>({})
-  const ask = useMutation({ mutationFn: (a: typeof answers) => api.post<Suggestion>('/api/suggest', a) })
+  const [asking, setAsking] = useState(true)
+  const art = useArt()
+  const ask = useMutation({ mutationFn: (a: typeof answers) => api.post<Suggestion>('/api/suggest', a), onSuccess: () => setAsking(false) })
+  const needsSetup = !!profile.data && !profile.data.onboarded_at
+  useEffect(() => {
+    if (needsSetup) openOnboarding()
+  }, [needsSetup])
 
   if (isPending) return null
   if (!user) return <Navigate to="/sign-in" replace />
-  if (profile.data && !profile.data.onboarded_at) return <Navigate to="/onboarding" replace />
   if (questions.isPending) return <Loading />
   if (!questions.data) return <p className="error">Could not load the questions.</p>
 
@@ -65,7 +75,13 @@ export function Suggest() {
           </div>
         )}
         <div className="onboarding-actions">
-          <button className="btn btn-ghost" onClick={() => ask.reset()}>
+          <button
+            className="btn btn-ghost"
+            onClick={() => {
+              ask.reset()
+              setAsking(true)
+            }}
+          >
             Ask again
           </button>
           <Link className="btn btn-ghost" to="/discover">
@@ -76,32 +92,45 @@ export function Suggest() {
     )
   }
 
-  const group = (title: string, key: 'mood' | 'time' | 'company', options: string[], labelOf: (v: string) => string) => (
-    <section className="question">
-      <h2>{title}</h2>
-      <div className="chips">
-        {options.map((o) => (
-          <button key={o} className={`chip ${answers[key] === o ? 'on' : ''}`} onClick={() => setAnswers({ ...answers, [key]: o })}>
-            {labelOf(o)}
-          </button>
-        ))}
-      </div>
-    </section>
-  )
+  const pick = (key: 'mood' | 'time' | 'company') => (v: string[]) => setAnswers({ ...answers, [key]: v[0] })
+  const companyTiles = q.company.map((c) => ({ key: c, label: companyLabels[c] ?? c }))
+  const moodTiles = q.moods.map((m) => ({ key: m, label: moodLabels(m), image: art.data?.moods[m] }))
+  const timeTiles = optionTiles('time', q.time).map((t) => (t.key === 'binge' ? { ...t, label: 'All night' } : t))
 
   return (
-    <div className="card onboarding">
-      <h1>What should I watch tonight?</h1>
-      <p className="muted">Three quick questions and you'll get a few picks.</p>
-      {group('How are you feeling?', 'mood', q.moods, moodLabels)}
-      {group('How much time do you have?', 'time', q.time, timeLabels)}
-      {group('Who is watching?', 'company', q.company, (v) => companyLabels[v] ?? v)}
-      {ask.isError && <p className="error">Could not find anything right now. Try again.</p>}
-      <div className="onboarding-actions">
-        <button className="btn" disabled={!ready || ask.isPending} onClick={() => ask.mutate(answers)}>
-          {ask.isPending ? 'Looking…' : 'Suggest'}
+    <div className="tonight">
+      <div className="card welcome">
+        <h1 style={{ marginBottom: '0.25rem' }}>What should I watch tonight?</h1>
+        <p className="muted">Three quick questions and you'll get a few picks.</p>
+        <button className="btn" onClick={() => setAsking(true)}>
+          Ask me
         </button>
       </div>
+      {asking && !needsSetup && (
+        <Modal title="Tonight" onClose={() => setAsking(false)} wide>
+          <section className="question">
+            <h2>How are you feeling?</h2>
+            <Tiles one tiles={moodTiles} value={answers.mood ? [answers.mood] : []} onChange={pick('mood')} />
+          </section>
+          <section className="question">
+            <h2>How much time do you have?</h2>
+            <Tiles one compact tiles={timeTiles} value={answers.time ? [answers.time] : []} onChange={pick('time')} />
+          </section>
+          <section className="question">
+            <h2>Who is watching?</h2>
+            <Tiles one compact tiles={companyTiles} value={answers.company ? [answers.company] : []} onChange={pick('company')} />
+          </section>
+          {ask.isError && <p className="error">Could not find anything right now. Try again.</p>}
+          <div className="modal-actions">
+            <button className="btn btn-ghost" onClick={() => setAsking(false)}>
+              Not now
+            </button>
+            <button className="btn" disabled={!ready || ask.isPending} onClick={() => ask.mutate(answers)}>
+              {ask.isPending ? 'Looking…' : 'Suggest'}
+            </button>
+          </div>
+        </Modal>
+      )}
     </div>
   )
 }
