@@ -11,23 +11,55 @@ import (
 
 const certTTL = 30 * 24 * time.Hour
 
-// SafeMode is on when the person switched it on in the top bar.
-func SafeMode(r *http.Request) bool {
+// Mode is how strict the person asked the catalogue to be.
+type Mode int
+
+const (
+	Everything Mode = iota
+	SafeOnly        // hide what is rated for adults
+	KidsOnly        // show only what is certified for children
+)
+
+// SafeMode reads the switch from the cookie: "1" is safe, "kids" is kids.
+func SafeMode(r *http.Request) bool { return Level(r) != Everything }
+
+func Level(r *http.Request) Mode {
 	c, err := r.Cookie("cs_safe")
-	return err == nil && c.Value == "1"
+	if err != nil {
+		return Everything
+	}
+	switch c.Value {
+	case "1":
+		return SafeOnly
+	case "kids":
+		return KidsOnly
+	}
+	return Everything
 }
 
-// Safe drops titles rated for adults, or flagged adult by TMDB, and keeps
-// the rest, including titles nobody has rated. Certificates are read once
-// per title and kept for a month.
+// Safe applies the strictest mode the request asked for. Safe drops titles
+// rated for adults or flagged adult, keeping the unrated; kids keeps only
+// titles certified for children. Certificates are read once per title and
+// kept for a month.
 func (s *Service) Safe(ctx context.Context, titles []tmdb.Title) []tmdb.Title {
-	if len(titles) == 0 {
+	return s.Filter(ctx, SafeOnly, titles)
+}
+
+func (s *Service) Filter(ctx context.Context, mode Mode, titles []tmdb.Title) []tmdb.Title {
+	if len(titles) == 0 || mode == Everything {
 		return titles
 	}
 	certs := s.certifications(ctx, titles)
 	out := make([]tmdb.Title, 0, len(titles))
 	for _, t := range titles {
-		if t.Adult || tmdb.AdultRated(certs[key(t.Kind, t.ID)]) {
+		cert := certs[key(t.Kind, t.ID)]
+		if t.Adult {
+			continue
+		}
+		if mode == KidsOnly && !tmdb.KidRated(cert) {
+			continue
+		}
+		if mode == SafeOnly && tmdb.AdultRated(cert) {
 			continue
 		}
 		out = append(out, t)

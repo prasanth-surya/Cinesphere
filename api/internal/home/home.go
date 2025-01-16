@@ -498,9 +498,9 @@ func (s *Service) handleHome(w http.ResponseWriter, r *http.Request) {
 	}
 	if catalog.SafeMode(r) {
 		for i := range page.Rows {
-			page.Rows[i].Titles = s.catalog.Safe(r.Context(), page.Rows[i].Titles)
+			page.Rows[i].Titles = s.catalog.Filter(r.Context(), catalog.Level(r), page.Rows[i].Titles)
 		}
-		if page.Random != nil && len(s.catalog.Safe(r.Context(), []tmdb.Title{*page.Random})) == 0 {
+		if page.Random != nil && len(s.catalog.Filter(r.Context(), catalog.Level(r), []tmdb.Title{*page.Random})) == 0 {
 			page.Random = nil
 		}
 	}

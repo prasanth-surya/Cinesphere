@@ -60,3 +60,12 @@ func AdultRated(cert string) bool {
 	}
 	return false
 }
+
+// KidRated says whether a certificate means suitable for children on its own.
+func KidRated(cert string) bool {
+	switch cert {
+	case "U", "U/A 7+", "UA 7+", "G", "PG", "TV-Y", "TV-Y7", "TV-G", "TV-PG", "Uc", "0+", "6+", "7+":
+		return true
+	}
+	return false
+}

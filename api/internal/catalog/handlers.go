@@ -36,7 +36,7 @@ func (s *Service) handleExtras(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if SafeMode(r) {
-		e.Similar = s.Safe(r.Context(), e.Similar)
+		e.Similar = s.Filter(r.Context(), Level(r), e.Similar)
 	}
 	httpx.JSON(w, http.StatusOK, e)
 }
@@ -126,7 +126,7 @@ func (s *Service) handleBrowse(w http.ResponseWriter, r *http.Request) {
 	}
 	if SafeMode(r) {
 		before := len(page.Results)
-		page.Results = s.Safe(r.Context(), page.Results)
+		page.Results = s.Filter(r.Context(), Level(r), page.Results)
 		page.Hidden = before - len(page.Results)
 	}
 	httpx.JSON(w, http.StatusOK, page)
@@ -150,7 +150,7 @@ func (s *Service) handleSearch(w http.ResponseWriter, r *http.Request) {
 	}
 	if SafeMode(r) {
 		before := len(page.Results)
-		page.Results = s.Safe(r.Context(), page.Results)
+		page.Results = s.Filter(r.Context(), Level(r), page.Results)
 		page.Hidden = before - len(page.Results)
 	}
 	httpx.JSON(w, http.StatusOK, page)
@@ -213,8 +213,8 @@ func (s *Service) handlePerson(w http.ResponseWriter, r *http.Request) {
 	s.remember(r.Context(), p.Cast)
 	s.remember(r.Context(), p.Crew)
 	if SafeMode(r) {
-		p.Cast = s.Safe(r.Context(), p.Cast)
-		p.Crew = s.Safe(r.Context(), p.Crew)
+		p.Cast = s.Filter(r.Context(), Level(r), p.Cast)
+		p.Crew = s.Filter(r.Context(), Level(r), p.Crew)
 	}
 	httpx.JSON(w, http.StatusOK, p)
 }

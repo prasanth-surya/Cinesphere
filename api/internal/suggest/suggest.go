@@ -338,7 +338,7 @@ func (s *Service) handleMood(w http.ResponseWriter, r *http.Request) {
 	}
 	if catalog.SafeMode(r) {
 		before := len(out.Results)
-		out.Results = s.catalog.Safe(r.Context(), out.Results)
+		out.Results = s.catalog.Filter(r.Context(), catalog.Level(r), out.Results)
 		out.Hidden = before - len(out.Results)
 	}
 	httpx.JSON(w, http.StatusOK, out)
@@ -362,7 +362,7 @@ func (s *Service) handleSuggest(w http.ResponseWriter, r *http.Request) {
 	if catalog.SafeMode(r) {
 		var picks []Pick
 		for _, pk := range out.Picks {
-			if len(s.catalog.Safe(r.Context(), []tmdb.Title{pk.Title})) > 0 {
+			if len(s.catalog.Filter(r.Context(), catalog.Level(r), []tmdb.Title{pk.Title})) > 0 {
 				picks = append(picks, pk)
 			}
 		}

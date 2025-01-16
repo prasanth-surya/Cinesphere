@@ -26,7 +26,7 @@ func TestSafeModeHidesAdultRatedTitles(t *testing.T) {
 	if err := db.Migrate(context.Background(), pool); err != nil {
 		t.Fatal(err)
 	}
-	pool.Exec(context.Background(), `delete from titles where tmdb_id in (9301, 9302, 9303, 9304)`)
+	pool.Exec(context.Background(), `delete from titles where tmdb_id in (9301, 9302, 9303, 9304, 9305)`)
 	calls := 0
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
@@ -35,7 +35,8 @@ func TestSafeModeHidesAdultRatedTitles(t *testing.T) {
 			  {"id":9301,"title":"Grown Up","genre_ids":[]},
 			  {"id":9302,"title":"For Everyone","genre_ids":[]},
 			  {"id":9303,"title":"Unrated","genre_ids":[]},
-			  {"id":9304,"title":"Flagged","genre_ids":[],"adult":true}]}`))
+			  {"id":9304,"title":"Flagged","genre_ids":[],"adult":true},
+			  {"id":9305,"title":"For Kids","genre_ids":[]}]}`))
 		case "/movie/9301/release_dates":
 			calls++
 			w.Write([]byte(`{"results":[{"iso_3166_1":"US","release_dates":[{"certification":"R"}]},{"iso_3166_1":"IN","release_dates":[{"certification":""},{"certification":"A"}]}]}`))
@@ -45,6 +46,9 @@ func TestSafeModeHidesAdultRatedTitles(t *testing.T) {
 		case "/movie/9303/release_dates":
 			calls++
 			w.Write([]byte(`{"results":[]}`))
+		case "/movie/9305/release_dates":
+			calls++
+			w.Write([]byte(`{"results":[{"iso_3166_1":"IN","release_dates":[{"certification":"U"}]}]}`))
 		default:
 			w.WriteHeader(404)
 			w.Write([]byte(`{"status_message":"nope"}`))
@@ -57,10 +61,10 @@ func TestSafeModeHidesAdultRatedTitles(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	titles := func(safe bool) []string {
+	titles := func(mode string) []string {
 		req, _ := http.NewRequest("GET", srv.URL+"/api/catalog/movie", nil)
-		if safe {
-			req.AddCookie(&http.Cookie{Name: "cs_safe", Value: "1"})
+		if mode != "" {
+			req.AddCookie(&http.Cookie{Name: "cs_safe", Value: mode})
 		}
 		res, err := http.DefaultClient.Do(req)
 		if err != nil {
@@ -75,18 +79,22 @@ func TestSafeModeHidesAdultRatedTitles(t *testing.T) {
 		}
 		return names
 	}
-	if got := titles(false); len(got) != 4 {
+	if got := titles(""); len(got) != 5 {
 		t.Fatalf("without safe mode: %v", got)
 	}
-	got := titles(true)
-	if len(got) != 2 || got[0] != "For Everyone" || got[1] != "Unrated" {
+	got := titles("1")
+	if len(got) != 3 || got[0] != "For Everyone" || got[1] != "Unrated" || got[2] != "For Kids" {
 		t.Fatalf("safe mode: %v", got)
 	}
-	if calls != 3 {
+	if calls != 4 {
 		t.Fatalf("certificate calls: %d", calls)
 	}
-	titles(true)
-	if calls != 3 {
+	titles("1")
+	if calls != 4 {
 		t.Fatalf("certificates should be cached, calls: %d", calls)
+	}
+	// Kids mode keeps only what is certified for children; unrated goes too.
+	if got := titles("kids"); len(got) != 1 || got[0] != "For Kids" {
+		t.Fatalf("kids mode: %v", got)
 	}
 }
