@@ -5,6 +5,7 @@ import { useArt } from '../art'
 import { TitleCard } from '../components/TitleCard'
 import { label } from '../profile'
 import { usePageTitle } from '../title'
+import { FilmIcon, TvIcon } from '../components/Icons'
 
 const moods = ['light', 'thrilling', 'emotional', 'thoughtful', 'scary', 'romantic', 'funny']
 const blurb: Record<string, string> = {
@@ -53,9 +54,11 @@ export function Mood() {
             <h2 style={{ margin: 0 }}>{label('moods', mood)}</h2>
             <div className="segmented">
               <button className={kind === 'movie' ? 'on' : ''} onClick={() => set({ kind: 'movie' })}>
+                <FilmIcon />
                 Movies
               </button>
               <button className={kind === 'tv' ? 'on' : ''} onClick={() => set({ kind: 'tv' })}>
+                <TvIcon />
                 Series & TV
               </button>
             </div>

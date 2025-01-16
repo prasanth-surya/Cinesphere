@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import { SkeletonGrid } from '../components/Skeleton'
 import { TitleCard } from '../components/TitleCard'
 import { usePageTitle } from '../title'
+import { FilmIcon, TvIcon } from '../components/Icons'
 import { orderLanguages, useBrowse, useGenres, useLanguages, type BrowseFilters } from '../catalog'
 
 function readFilters(sp: URLSearchParams): BrowseFilters {
@@ -75,9 +76,11 @@ export function Browse() {
       <div className="browse-head">
         <div className="segmented">
           <button className={f.kind === 'movie' ? 'on' : ''} onClick={() => update({ kind: 'movie', genres: [] })}>
+            <FilmIcon />
             Movies
           </button>
           <button className={f.kind === 'tv' ? 'on' : ''} onClick={() => update({ kind: 'tv', genres: [] })}>
+            <TvIcon />
             Series & TV
           </button>
         </div>
@@ -88,12 +91,21 @@ export function Browse() {
             update({ q: new FormData(e.currentTarget).get('q') as string })
           }}
         >
-          <input name="q" placeholder={`Search ${f.kind === 'tv' ? 'series' : 'movies'}…`} defaultValue={f.q} key={f.q} />
-          {f.q && (
-            <button type="button" className="btn btn-ghost" onClick={() => update({ q: '' })}>
-              Clear
-            </button>
-          )}
+          <div className="search-field">
+            <svg className="search-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="7" />
+              <path d="M20 20l-3.5-3.5" />
+            </svg>
+            <input name="q" placeholder={`Search ${f.kind === 'tv' ? 'series' : 'movies'}…`} defaultValue={f.q} key={f.q} aria-label="Search" />
+            {f.q && (
+              <button type="button" className="search-clear" aria-label="Clear search" onClick={() => update({ q: '' })}>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                  <path d="M6 6l12 12M18 6L6 18" />
+                </svg>
+              </button>
+            )}
+          </div>
+          <button className="btn">Search</button>
         </form>
       </div>
 
@@ -210,3 +222,4 @@ export function Browse() {
     </div>
   )
 }
+
