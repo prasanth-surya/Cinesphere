@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { SkeletonGrid } from '../components/Skeleton'
 import { TitleCard } from '../components/TitleCard'
@@ -66,6 +67,8 @@ export function Browse() {
 
   const toggleGenre = (id: number) =>
     update({ genres: f.genres.includes(id) ? f.genres.filter((g) => g !== id) : [...f.genres, id], q: '' })
+  const [filtersOpen, setFiltersOpen] = useState(false)
+  const active = f.genres.length + [f.language, f.year || f.from, f.rating, f.runtime, f.hidden].filter(Boolean).length
 
   return (
     <div className="browse">
@@ -94,68 +97,87 @@ export function Browse() {
         </form>
       </div>
 
-      {!f.q && (
-        <div className="filters">
-          <div className="chips">
-            {(genres.data?.[f.kind] ?? []).map((g) => (
-              <button key={g.id} className={`chip ${f.genres.includes(g.id) ? 'on' : ''}`} onClick={() => toggleGenre(g.id)}>
-                {g.name}
-              </button>
-            ))}
-          </div>
-          <div className="selects">
-            <select value={f.language} onChange={(e) => update({ language: e.target.value })}>
-              <option value="">Any language</option>
-              {orderLanguages(languages.data ?? []).map((l) => (
-                <option key={l.iso_639_1} value={l.iso_639_1}>
-                  {l.english_name}
-                </option>
-              ))}
-            </select>
-            <select value={f.year || (f.from ? `${f.from}-${f.to}` : '')} onChange={(e) => pickYears(e.target.value)} aria-label="Years">
-              <option value="">Any year</option>
-              {decades.map((d) => (
-                <option key={d.key} value={d.key}>
-                  {d.label}
-                </option>
-              ))}
-              <optgroup label="One year">
-                {years.map((y) => (
-                  <option key={y}>{y}</option>
-                ))}
-              </optgroup>
-            </select>
-            <select value={f.rating} onChange={(e) => update({ rating: e.target.value })} aria-label="Minimum rating">
-              <option value="">Any rating</option>
-              <option value="6">6 and up</option>
-              <option value="7">7 and up</option>
-              <option value="8">8 and up</option>
-            </select>
-            {f.kind === 'movie' && (
-              <select value={f.runtime} onChange={(e) => update({ runtime: e.target.value })} aria-label="Runtime">
-                <option value="">Any length</option>
-                <option value="short">Under 100 min</option>
-                <option value="medium">100 to 150 min</option>
-                <option value="long">Over 150 min</option>
-              </select>
-            )}
-            <select value={f.sort} onChange={(e) => update({ sort: e.target.value as BrowseFilters['sort'] })} aria-label="Sort">
-              <option value="popular">Most popular</option>
-              <option value="rating">Best rated</option>
-              <option value="newest">Newest</option>
-            </select>
-            <button className={`chip ${f.hidden ? 'on' : ''}`} onClick={() => update({ hidden: !f.hidden })} aria-pressed={f.hidden}>
-              Hidden gems
+      <div className="browse-body">
+        {!f.q && (
+          <aside className={`filter-rail ${filtersOpen ? 'open' : ''}`} aria-label="Filters">
+            <button className="btn btn-ghost small filters-toggle" onClick={() => setFiltersOpen(!filtersOpen)} aria-expanded={filtersOpen}>
+              Filters{active > 0 ? ` (${active})` : ''}
             </button>
-            {(f.genres.length > 0 || f.language || f.year || f.from || f.rating || f.runtime || f.hidden) && (
-              <button className="chip" onClick={() => update({ genres: [], language: '', year: '', from: '', to: '', rating: '', runtime: '', hidden: false })}>
-                Clear
-              </button>
-            )}
-          </div>
-        </div>
-      )}
-
+            <div className="filter-panel">
+              <div className="filter-group">
+                <select value={f.sort} onChange={(e) => update({ sort: e.target.value as BrowseFilters['sort'] })} aria-label="Sort">
+                  <option value="popular">Most popular</option>
+                  <option value="rating">Best rated</option>
+                  <option value="newest">Newest</option>
+                </select>
+                <select value={f.language} onChange={(e) => update({ language: e.target.value })} aria-label="Language">
+                  <option value="">Any language</option>
+                  {orderLanguages(languages.data ?? []).map((l) => (
+                    <option key={l.iso_639_1} value={l.iso_639_1}>
+                      {l.english_name}
+                    </option>
+                  ))}
+                </select>
+                <select value={f.year || (f.from ? `${f.from}-${f.to}` : '')} onChange={(e) => pickYears(e.target.value)} aria-label="Years">
+                  <option value="">Any year</option>
+                  {decades.map((d) => (
+                    <option key={d.key} value={d.key}>
+                      {d.label}
+                    </option>
+                  ))}
+                  <optgroup label="One year">
+                    {years.map((y) => (
+                      <option key={y}>{y}</option>
+                    ))}
+                  </optgroup>
+                </select>
+                <select value={f.rating} onChange={(e) => update({ rating: e.target.value })} aria-label="Minimum rating">
+                  <option value="">Any rating</option>
+                  <option value="6">6 and up</option>
+                  <option value="7">7 and up</option>
+                  <option value="8">8 and up</option>
+                </select>
+                {f.kind === 'movie' && (
+                  <select value={f.runtime} onChange={(e) => update({ runtime: e.target.value })} aria-label="Runtime">
+                    <option value="">Any length</option>
+                    <option value="short">Under 100 min</option>
+                    <option value="medium">100 to 150 min</option>
+                    <option value="long">Over 150 min</option>
+                  </select>
+                )}
+                <label className="check rail-check">
+                  <input type="checkbox" checked={f.hidden} onChange={(e) => update({ hidden: e.target.checked })} /> Hidden gems only
+                </label>
+              </div>
+              <div className="filter-group">
+                <h3 className="rail-title">Genres</h3>
+                <ul className="genre-list">
+                  {(genres.data?.[f.kind] ?? []).map((g) => {
+                    const on = f.genres.includes(g.id)
+                    return (
+                      <li key={g.id}>
+                        <button className={`genre-link ${on ? 'on' : ''}`} onClick={() => toggleGenre(g.id)} aria-pressed={on}>
+                          <span>{g.name}</span>
+                          {on && (
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                              <path d="M5 12l5 5L20 7" />
+                            </svg>
+                          )}
+                        </button>
+                      </li>
+                    )
+                  })}
+                </ul>
+              </div>
+              {active > 0 && (
+                <button className="btn btn-ghost small" onClick={() => update({ genres: [], language: '', year: '', from: '', to: '', rating: '', runtime: '', hidden: false })}>
+                  Clear all filters
+                </button>
+              )}
+            </div>
+          </aside>
+        )}
+        <div className="browse-results">
       {page.isError && <p className="error">Could not load titles. Try again in a moment.</p>}
       {page.data && page.data.results.length === 0 && <p className="muted">Nothing matches. Try fewer filters.</p>}
       {page.isPending ? (
@@ -183,6 +205,8 @@ export function Browse() {
           </button>
         </div>
       )}
+        </div>
+      </div>
     </div>
   )
 }

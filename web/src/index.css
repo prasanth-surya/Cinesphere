@@ -2440,3 +2440,138 @@ label.inline {
     display: none;
   }
 }
+
+/* Discover: filter rail */
+.browse-body {
+  display: grid;
+  grid-template-columns: 220px 1fr;
+  gap: 1.5rem;
+  align-items: start;
+}
+
+.browse-body:has(> .browse-results:only-child) {
+  grid-template-columns: 1fr;
+}
+
+.filter-rail {
+  position: sticky;
+  top: 76px;
+  max-height: calc(100vh - 92px);
+  overflow: auto;
+  scrollbar-width: thin;
+  padding-right: 0.25rem;
+}
+
+.filters-toggle {
+  display: none;
+}
+
+.filter-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+}
+
+.filter-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.filter-group select {
+  width: 100%;
+}
+
+.rail-check {
+  padding: 0.2rem 0;
+}
+
+.rail-title {
+  margin: 0.25rem 0 0.1rem;
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.genre-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.genre-link {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.45rem 0.6rem;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.12s, color 0.12s;
+}
+
+.genre-link:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+.genre-link.on {
+  background: var(--accent-soft);
+  color: var(--gold);
+  font-weight: 600;
+}
+
+.browse-results {
+  min-width: 0;
+}
+
+@media (max-width: 760px) {
+  .browse-body {
+    grid-template-columns: 1fr;
+    gap: 1rem;
+  }
+
+  .filter-rail {
+    position: static;
+    max-height: none;
+  }
+
+  .filters-toggle {
+    display: inline-flex;
+  }
+
+  .filter-panel {
+    display: none;
+    margin-top: 0.75rem;
+    padding: 1rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--bg-raised);
+  }
+
+  .filter-rail.open .filter-panel {
+    display: flex;
+  }
+
+  .genre-list {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+  }
+
+  .genre-link {
+    width: auto;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 0.35rem 0.7rem;
+  }
+}
