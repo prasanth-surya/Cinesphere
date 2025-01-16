@@ -1,55 +1,62 @@
 import { useState } from 'react'
 import { useDiaryActions } from '../diary'
 import { DatePicker, isoDate } from './DatePicker'
+import { Modal } from './Modal'
 
 const today = () => isoDate(new Date())
 
-// "I watched this": a date, an optional note, one button.
+// "I watched this": a date, an optional note, one button, in a dialog.
 export function LogWatch({ kind, id, onDone }: { kind: string; id: number; onDone?: () => void }) {
   const { log } = useDiaryActions()
   const [open, setOpen] = useState(false)
   const [date, setDate] = useState(today())
   const [note, setNote] = useState('')
-  if (!open)
-    return (
+  return (
+    <>
       <button className="btn" onClick={() => setOpen(true)}>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M20 6L9 17l-5-5" />
+        </svg>
         I watched this
       </button>
-    )
-  return (
-    <form
-      className="log-watch"
-      onSubmit={(e) => {
-        e.preventDefault()
-        log.mutate(
-          { kind, tmdb_id: id, watched_on: date, note },
-          {
-            onSuccess: () => {
-              setOpen(false)
-              setNote('')
-              onDone?.()
-            },
-          },
-        )
-      }}
-    >
-      <label>
-        When
-        <DatePicker value={date} max={today()} onChange={setDate} label="When" />
-      </label>
-      <label>
-        A note for yourself
-        <textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Who you watched it with, a scene you liked…" />
-      </label>
-      {log.isError && <p className="error">Could not save.</p>}
-      <div className="shelf-row">
-        <button className="btn" disabled={log.isPending}>
-          {log.isPending ? 'Saving…' : 'Add to diary'}
-        </button>
-        <button type="button" className="btn btn-ghost" onClick={() => setOpen(false)}>
-          Cancel
-        </button>
-      </div>
-    </form>
+      {open && (
+        <Modal title="Add to your diary" onClose={() => setOpen(false)}>
+          <form
+            className="form"
+            onSubmit={(e) => {
+              e.preventDefault()
+              log.mutate(
+                { kind, tmdb_id: id, watched_on: date, note },
+                {
+                  onSuccess: () => {
+                    setOpen(false)
+                    setNote('')
+                    onDone?.()
+                  },
+                },
+              )
+            }}
+          >
+            <label>
+              When
+              <DatePicker value={date} max={today()} onChange={setDate} label="When" />
+            </label>
+            <label>
+              A note for yourself
+              <textarea rows={3} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Who you watched it with, a scene you liked…" />
+            </label>
+            {log.isError && <p className="error">Could not save.</p>}
+            <div className="modal-actions">
+              <button type="button" className="btn btn-ghost" onClick={() => setOpen(false)}>
+                Cancel
+              </button>
+              <button className="btn" disabled={log.isPending}>
+                {log.isPending ? 'Saving…' : 'Add to diary'}
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
+    </>
   )
 }
