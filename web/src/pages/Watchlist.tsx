@@ -5,6 +5,8 @@ import { useWatchlist, useWatchlistActions } from '../library'
 import { Loading } from '../components/Loading'
 import { usePageTitle } from '../title'
 
+const today = new Date().toISOString().slice(0, 10)
+
 export function Watchlist() {
   usePageTitle('Watchlist')
   const { data: user, isPending } = useUser()
@@ -43,14 +45,18 @@ export function Watchlist() {
             {year(e.release_date)} · {e.kind === 'tv' ? 'Series' : 'Movie'}
           </span>
         </div>
-        <label className="check">
-          <input
-            type="checkbox"
-            checked={!!e.watched_at}
-            onChange={(ev) => watched.mutate({ kind: e.kind, id: e.id, watched: ev.target.checked })}
-          />
-          Watched
-        </label>
+        {e.release_date && e.release_date > today ? (
+          <span className="coming small">Out {new Date(e.release_date + 'T00:00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</span>
+        ) : (
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={!!e.watched_at}
+              onChange={(ev) => watched.mutate({ kind: e.kind, id: e.id, watched: ev.target.checked })}
+            />
+            Watched
+          </label>
+        )}
         <button className="btn btn-ghost small" onClick={() => remove.mutate({ kind: e.kind, id: e.id })}>
           Remove
         </button>

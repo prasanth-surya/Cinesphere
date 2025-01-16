@@ -2100,3 +2100,14 @@ label.inline {
     padding: 1.1rem;
   }
 }
+
+.coming {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.45rem 0.8rem;
+  border: 1px dashed var(--gold);
+  border-radius: 999px;
+  color: var(--gold);
+  font-size: 0.9rem;
+}

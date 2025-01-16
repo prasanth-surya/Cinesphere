@@ -87,6 +87,7 @@ export function TitlePage() {
             <Shelf
               kind={t.kind}
               id={t.id}
+              outOn={t.release_date && t.release_date > today() ? t.release_date : ''}
               entry={watchlist.data?.find((e) => e.kind === t.kind && e.id === t.id)}
               onAdd={() => add.mutate({ kind: t.kind, id: t.id })}
               onRemove={() => remove.mutate({ kind: t.kind, id: t.id })}
@@ -105,9 +106,17 @@ export function TitlePage() {
   )
 }
 
+const today = () => {
+  const d = new Date()
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+const longDate = (iso: string) => new Date(iso + 'T00:00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })
+
 function Shelf({
   kind,
   id,
+  outOn,
   entry,
   onAdd,
   onRemove,
@@ -115,6 +124,7 @@ function Shelf({
 }: {
   kind: string
   id: number
+  outOn: string
   entry?: { watched_at: string | null }
   onAdd: () => void
   onRemove: () => void
@@ -128,19 +138,21 @@ function Shelf({
             <button className="btn btn-ghost" onClick={onRemove}>
               Remove from watchlist
             </button>
-            <label className="check">
-              <input type="checkbox" checked={!!entry.watched_at} onChange={(e) => onWatched(e.target.checked)} />
-              Watched
-            </label>
+            {!outOn && (
+              <label className="check">
+                <input type="checkbox" checked={!!entry.watched_at} onChange={(e) => onWatched(e.target.checked)} />
+                Watched
+              </label>
+            )}
           </>
         ) : (
           <button className="btn btn-ghost" onClick={onAdd}>
             + Watchlist
           </button>
         )}
-        <LogWatch kind={kind} id={id} />
+        {outOn ? <span className="coming">Out on {longDate(outOn)}</span> : <LogWatch kind={kind} id={id} />}
       </div>
-      <ReviewBox kind={kind} id={id} />
+      {outOn ? <p className="muted small">Ratings and reviews open once it is out.</p> : <ReviewBox kind={kind} id={id} />}
       <AddToCollection kind={kind} id={id} />
       <VerdictButtons kind={kind} id={id} />
     </div>
