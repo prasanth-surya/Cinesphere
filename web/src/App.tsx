@@ -1,22 +1,30 @@
-import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
-import { useState, type FormEvent } from 'react'
+import { Link, NavLink, Outlet } from 'react-router-dom'
+import { useEffect, useState } from 'react'
 import { useUser } from './auth'
 import { Logo } from './components/Logo'
 import { Bell } from './components/Bell'
 import { SafeSwitch } from './components/SafeSwitch'
 import { AccountMenu } from './components/AccountMenu'
 import { OnboardingDialog } from './components/OnboardingDialog'
+import { SearchPalette } from './components/SearchPalette'
 
 export function App() {
   const { data: user, isPending } = useUser()
-  const navigate = useNavigate()
-  const [q, setQ] = useState('')
-  const search = (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault()
-    if (!q.trim()) return
-    navigate(`/search?q=${encodeURIComponent(q.trim())}`)
-    setQ('')
-  }
+  const [searching, setSearching] = useState(false)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const typing = (e.target as HTMLElement)?.closest('input, textarea, [contenteditable]')
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        setSearching(true)
+      } else if (e.key === '/' && !typing) {
+        e.preventDefault()
+        setSearching(true)
+      }
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [])
 
   return (
     <div className="shell">
@@ -34,9 +42,14 @@ export function App() {
           {user && <NavLink to="/watchlist">Watchlist</NavLink>}
           {user && <NavLink to="/diary">Diary</NavLink>}
         </nav>
-        <form className="topbar-search" onSubmit={search} role="search">
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search" aria-label="Search" />
-        </form>
+        <button className="topbar-search" onClick={() => setSearching(true)} aria-label="Search" aria-haspopup="dialog">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="7" />
+            <path d="M20 20l-3.5-3.5" />
+          </svg>
+          <span>Search</span>
+          <kbd>Ctrl K</kbd>
+        </button>
         <div className="account">
           <SafeSwitch />
           {isPending ? null : user ? (
@@ -60,6 +73,7 @@ export function App() {
         <Outlet />
       </main>
       <OnboardingDialog />
+      {searching && <SearchPalette onClose={() => setSearching(false)} />}
     </div>
   )
 }

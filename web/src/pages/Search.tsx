@@ -1,35 +1,10 @@
 import { useEffect, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
 import { Link, useSearchParams } from 'react-router-dom'
-import { api, poster, type Page } from '../api'
+import { poster, type Title } from '../api'
+import { useSearchAll } from '../search'
 import { TitleCard } from '../components/TitleCard'
 import { Scroller } from '../components/Scroller'
 import { usePageTitle } from '../title'
-
-interface PersonHit {
-  id: number
-  name: string
-  known_for: string
-  profile_path: string
-  popularity: number
-}
-
-function useSearchAll(q: string) {
-  return useQuery({
-    queryKey: ['search-all', q],
-    queryFn: async () => {
-      const enc = encodeURIComponent(q)
-      const [movies, tv, people] = await Promise.all([
-        api.get<Page>(`/api/catalog/movie/search?q=${enc}`),
-        api.get<Page>(`/api/catalog/tv/search?q=${enc}`),
-        api.get<PersonHit[]>(`/api/people/search?q=${enc}`),
-      ])
-      return { movies: movies.results, tv: tv.results, people: people.slice(0, 8) }
-    },
-    enabled: q.trim().length > 1,
-    placeholderData: (prev) => prev,
-  })
-}
 
 export function Search() {
   const [sp, setSp] = useSearchParams()
@@ -78,7 +53,7 @@ export function Search() {
   )
 }
 
-function Group({ title, titles }: { title: string; titles: Page['results'] }) {
+function Group({ title, titles }: { title: string; titles: Title[] }) {
   if (titles.length === 0) return null
   return (
     <section className="row-section">
