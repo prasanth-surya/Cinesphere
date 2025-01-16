@@ -11,7 +11,7 @@ import { VerdictButtons } from '../components/VerdictButtons'
 import { useWatchlist, useWatchlistActions } from '../library'
 import { TitleExtras, TitleFacts } from './TitleExtras'
 import { usePageTitle } from '../title'
-import { adultRated, useSafeMode } from '../safe'
+import { hiddenAt, useSafeMode } from '../safe'
 
 export function TitlePage() {
   const { kind = 'movie', id = '' } = useParams()
@@ -22,7 +22,7 @@ export function TitlePage() {
   const { data: user } = useUser()
   const watchlist = useWatchlist(!!user)
   const { add, remove, watched } = useWatchlistActions()
-  const [safe, setSafe] = useSafeMode()
+  const [level, setLevel] = useSafeMode()
   usePageTitle(title.data?.title)
 
   if (title.isPending)
@@ -38,17 +38,24 @@ export function TitlePage() {
     )
   if (title.isError || !title.data) return <p className="error">That title could not be found.</p>
   const t = title.data
-  if (safe && extras.data && adultRated(extras.data.certification)) {
+  if (level !== 'off' && extras.data && hiddenAt(level, extras.data.certification)) {
+    const cert = extras.data.certification
     return (
       <div className="empty curtain">
-        <h2>Rated {extras.data.certification}</h2>
-        <p className="muted">{t.title} is rated for adults, so safe mode keeps it hidden.</p>
+        <h2>{cert ? `Rated ${cert}` : 'Not rated'}</h2>
+        <p className="muted">
+          {level === 'kids'
+            ? cert
+              ? `${t.title} is rated ${cert}, which is not a children's certificate, so Kids mode keeps it hidden.`
+              : `${t.title} has no certificate, so Kids mode keeps it hidden.`
+            : `${t.title} is rated for adults, so safe mode keeps it hidden.`}
+        </p>
         <div className="shelf-row" style={{ justifyContent: 'center' }}>
           <Link to="/" className="btn btn-ghost">
             Back home
           </Link>
-          <button className="btn" onClick={() => setSafe(false)}>
-            Switch safe mode off
+          <button className="btn" onClick={() => setLevel('off')}>
+            Show everything
           </button>
         </div>
       </div>

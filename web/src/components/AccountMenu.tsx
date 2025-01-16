@@ -3,6 +3,8 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useSignOut } from '../auth'
 import type { User } from '../api'
 import { useMe } from '../social'
+import { useSafeMode } from '../safe'
+import { SafeDialog } from './SafeSwitch'
 
 // The person's menu: everything that is theirs, behind one round button.
 export function AccountMenu({ user }: { user: User }) {
@@ -11,6 +13,9 @@ export function AccountMenu({ user }: { user: User }) {
   const signOut = useSignOut()
   const navigate = useNavigate()
   const me = useMe(open)
+  const [safe] = useSafeMode()
+  const safeName = { off: 'Off', safe: 'On', kids: 'Kids' }[safe]
+  const [safeOpen, setSafeOpen] = useState(false)
   useEffect(() => {
     if (!open) return
     const away = (e: MouseEvent) => !root.current?.contains(e.target as Node) && setOpen(false)
@@ -49,6 +54,19 @@ export function AccountMenu({ user }: { user: User }) {
           {item('/settings', 'Settings', icons.settings)}
           <button
             className="menu-item"
+            onClick={() => {
+              setOpen(false)
+              setSafeOpen(true)
+            }}
+          >
+            <span className="menu-icon" aria-hidden="true">
+              {icons.shield}
+            </span>
+            Safe mode
+            <span className={`menu-state ${safe !== 'off' ? 'on' : ''}`}>{safeName}</span>
+          </button>
+          <button
+            className="menu-item"
             onClick={async () => {
               setOpen(false)
               await signOut()
@@ -62,6 +80,7 @@ export function AccountMenu({ user }: { user: User }) {
           </button>
         </div>
       )}
+      {safeOpen && <SafeDialog onClose={() => setSafeOpen(false)} />}
     </div>
   )
 }
@@ -80,5 +99,6 @@ const icons = {
   social: svg('M16 20c0-3-2-5-5-5s-5 2-5 5M21 20c0-2.5-1.5-4.3-4-4.8', <><circle cx="11" cy="9" r="3.5" /><circle cx="17.5" cy="9.5" r="2.5" /></>),
   bell: svg('M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20a2 2 0 0 0 4 0'),
   settings: svg('M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z', <circle cx="12" cy="12" r="3" />),
+  shield: svg('M12 3l7 3v5c0 5-3.5 8.5-7 10-3.5-1.5-7-5-7-10V6z'),
   signOut: svg('M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9'),
 }

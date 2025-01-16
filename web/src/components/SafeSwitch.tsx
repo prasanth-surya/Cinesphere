@@ -1,83 +1,103 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useIsFetching } from '@tanstack/react-query'
-import { useSafeMode } from '../safe'
+import { useSafeMode, type SafeLevel } from '../safe'
 import { Loading } from './Loading'
 import { Modal } from './Modal'
 
-// The switch in the top bar opens a short explanation of safe mode, with
-// the switch itself inside it, so nobody flips it without knowing what it does.
+const names: Record<SafeLevel, string> = { off: 'off', safe: 'on', kids: 'on for kids' }
+
+// The shield in the top bar: gold when safe mode is on, a star for kids.
+// Pressing it opens the explanation with the choice inside.
 export function SafeSwitch() {
-  const [on, set] = useSafeMode()
+  const [level] = useSafeMode()
   const [open, setOpen] = useState(false)
-  const [applying, setApplying] = useState<'on' | 'off' | null>(null)
-  const fetching = useIsFetching()
-  // Flipping the switch refetches every list; the first time in safe mode
-  // the ratings are looked up too, so a veil says what is going on.
-  useEffect(() => {
-    if (!applying) return
-    const t = setTimeout(() => {
-      if (fetching === 0) setApplying(null)
-    }, 500)
-    return () => clearTimeout(t)
-  }, [applying, fetching])
   return (
     <>
-      {applying &&
-        createPortal(
-          <div className="loading-veil" role="status" aria-live="polite">
-            <Loading label={`Turning safe mode ${applying}…`} />
-          </div>,
-          document.body,
-        )}
-      <button className={`safe-switch ${on ? 'on' : ''}`} role="switch" aria-checked={on} aria-label={on ? 'Safe mode is on' : 'Safe mode is off'} onClick={() => setOpen(true)}>
-        <Shield checked={on} />
-        <span>Safe</span>
-        <span className="safe-knob" aria-hidden="true" />
+      <button className={`safe-icon ${level !== 'off' ? 'on' : ''}`} aria-label={`Safe mode is ${names[level]}`} aria-pressed={level !== 'off'} onClick={() => setOpen(true)}>
+        <Shield level={level} size={20} />
       </button>
-      {open && (
-        <Modal title="Safe mode" onClose={() => setOpen(false)}>
-          <div className="safe-hero">
-            <span className={`safe-shield ${on ? 'on' : ''}`}>
-              <Shield checked={on} size={34} />
-            </span>
-            <div>
-              <h3>Keep adult-rated titles out of sight</h3>
-              <p className="muted">For when children are around, or you just do not want them.</p>
-            </div>
-          </div>
-          <button
-            className={`safe-toggle ${on ? 'on' : ''}`}
-            role="switch"
-            aria-checked={on}
-            onClick={() => {
-              setApplying(on ? 'off' : 'on')
-              set(!on)
-              setOpen(false)
-            }}
-          >
-            <span className="safe-toggle-text">
-              <span className="safe-toggle-label">Safe mode</span>
-              <span className="muted small">{on ? 'On. Tap to turn off.' : 'Off. Tap to turn on.'}</span>
-            </span>
-            <span className="safe-knob big" aria-hidden="true" />
-          </button>
-          <div className="safe-rows">
-            <SafeRow icon={<EyeOff />} title="Hides what is rated for adults" text="A in India, R and NC-17 in the US, 18 in the UK, TV-MA series." />
-            <SafeRow icon={<Globe />} title="Works everywhere" text="Home, Discover, search, moods, tonight's picks and title pages." />
-            <SafeRow icon={<Info />} title="Unrated titles stay" text="Many Indian and Korean films carry no certificate. Pages say how many were hidden." />
-          </div>
-        </Modal>
-      )}
+      {open && <SafeDialog onClose={() => setOpen(false)} />}
     </>
   )
 }
 
-function Shield({ checked, size = 16 }: { checked: boolean; size?: number }) {
+// The dialog on its own, so the account menu can open it too.
+export function SafeDialog({ onClose }: { onClose: () => void }) {
+  const [level, set] = useSafeMode()
+  const [applying, setApplying] = useState<SafeLevel | null>(null)
+  const fetching = useIsFetching()
+  // Changing the level refetches every list; the first time the ratings
+  // are looked up too, so a veil says what is going on.
+  useEffect(() => {
+    if (!applying) return
+    const t = setTimeout(() => {
+      if (fetching === 0) {
+        setApplying(null)
+        onClose()
+      }
+    }, 500)
+    return () => clearTimeout(t)
+  }, [applying, fetching, onClose])
+  if (applying) {
+    return createPortal(
+      <div className="loading-veil" role="status" aria-live="polite">
+        <Loading label={applying === 'off' ? 'Showing everything again…' : applying === 'kids' ? 'Switching to kids only…' : 'Turning safe mode on…'} />
+      </div>,
+      document.body,
+    )
+  }
+  const choose = (next: SafeLevel) => {
+    if (next === level) return
+    setApplying(next)
+    set(next)
+  }
+  const option = (value: SafeLevel, title: string, text: string) => (
+    <button key={value} className={`safe-option ${level === value ? 'on' : ''}`} role="radio" aria-checked={level === value} onClick={() => choose(value)}>
+      <span className="safe-option-mark" aria-hidden="true">
+        <Shield level={value} size={18} />
+      </span>
+      <span className="safe-toggle-text">
+        <span className="safe-toggle-label">{title}</span>
+        <span className="muted small">{text}</span>
+      </span>
+      <span className="pick-check" aria-hidden="true">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M5 12l5 5L20 7" />
+        </svg>
+      </span>
+    </button>
+  )
+  return (
+    <Modal title="Safe mode" onClose={onClose}>
+      <div className="safe-hero">
+        <span className={`safe-shield ${level !== 'off' ? 'on' : ''}`}>
+          <Shield level={level} size={34} />
+        </span>
+        <div>
+          <h3>Choose what the catalogue shows</h3>
+          <p className="muted">Applies everywhere, signed in or not, until you change it.</p>
+        </div>
+      </div>
+      <div className="safe-options" role="radiogroup" aria-label="Safe mode level">
+        {option('off', 'Everything', 'All titles TMDB has, as rated.')}
+        {option('safe', 'Safe', 'Hides adult-rated titles: A, R, NC-17, 18, TV-MA. Unrated titles stay.')}
+        {option('kids', 'Kids only', 'Only titles certified for children: U, G, PG, TV-Y, TV-G, TV-PG. Unrated titles are hidden too, so it is a lot thinner.')}
+      </div>
+      <div className="safe-rows">
+        <SafeRow icon={<Globe />} title="Works everywhere" text="Home, Discover, search, moods, tonight's picks and title pages." />
+        <SafeRow icon={<Info />} title="Pages can come up short" text="The rating is applied after TMDB sends its twenty. The page counter says how many were hidden." />
+      </div>
+    </Modal>
+  )
+}
+
+export function Shield({ level, size = 16 }: { level: SafeLevel; size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true">
       <path d="M12 3l7 3v5c0 5-3.5 8.5-7 10-3.5-1.5-7-5-7-10V6z" />
-      {checked && <path d="M9 12l2 2 4-4" strokeLinecap="round" />}
+      {level === 'safe' && <path d="M9 12l2 2 4-4" strokeLinecap="round" />}
+      {level === 'kids' && <path d="M12 8l1.2 2.5 2.8.4-2 2 .5 2.7-2.5-1.3-2.5 1.3.5-2.7-2-2 2.8-.4z" fill="currentColor" stroke="none" />}
     </svg>
   )
 }
@@ -93,14 +113,6 @@ function SafeRow({ icon, title, text }: { icon: ReactNode; title: string; text: 
         <span className="muted small">{text}</span>
       </span>
     </div>
-  )
-}
-
-function EyeOff() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M3 3l18 18M10.6 10.6a2 2 0 0 0 2.8 2.8M9.9 5.1A10 10 0 0 1 12 5c7 0 11 7 11 7a17 17 0 0 1-3.2 3.9M6.6 6.6A17 17 0 0 0 1 12s4 7 11 7a10 10 0 0 0 5.4-1.6" />
-    </svg>
   )
 }
 
