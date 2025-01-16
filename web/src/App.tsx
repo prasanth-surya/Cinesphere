@@ -1,13 +1,14 @@
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { useState, type FormEvent } from 'react'
-import { useSignOut, useUser } from './auth'
+import { useUser } from './auth'
 import { Logo } from './components/Logo'
 import { Bell } from './components/Bell'
 import { SafeSwitch } from './components/SafeSwitch'
+import { AccountMenu } from './components/AccountMenu'
+import { OnboardingDialog } from './components/OnboardingDialog'
 
 export function App() {
   const { data: user, isPending } = useUser()
-  const signOut = useSignOut()
   const navigate = useNavigate()
   const [q, setQ] = useState('')
   const search = (e: FormEvent<HTMLFormElement>) => {
@@ -29,12 +30,9 @@ export function App() {
             Home
           </NavLink>
           <NavLink to="/discover">Discover</NavLink>
+          {user && <NavLink to="/suggest">Tonight</NavLink>}
           {user && <NavLink to="/watchlist">Watchlist</NavLink>}
           {user && <NavLink to="/diary">Diary</NavLink>}
-          {user && <NavLink to="/collections">Collections</NavLink>}
-          {user && <NavLink to="/taste">Taste</NavLink>}
-          {user && <NavLink to="/suggest">Tonight</NavLink>}
-          {user && <NavLink to="/social">Social</NavLink>}
         </nav>
         <form className="topbar-search" onSubmit={search} role="search">
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search" aria-label="Search" />
@@ -44,18 +42,7 @@ export function App() {
           {isPending ? null : user ? (
             <>
               <Bell />
-              <NavLink to="/settings" className="muted">
-                {user.name}
-              </NavLink>
-              <button
-                className="btn btn-ghost"
-                onClick={async () => {
-                  await signOut()
-                  navigate('/')
-                }}
-              >
-                Sign out
-              </button>
+              <AccountMenu user={user} />
             </>
           ) : (
             <>
@@ -72,6 +59,7 @@ export function App() {
       <main className="content">
         <Outlet />
       </main>
+      <OnboardingDialog />
     </div>
   )
 }

@@ -154,8 +154,13 @@ h2 {
   }
 
   .topbar-search {
-    flex: 1;
+    order: 2;
+    flex: 1 1 100%;
     margin-left: 0;
+  }
+
+  .account {
+    margin-left: auto;
   }
 
   .nav {
@@ -571,9 +576,17 @@ textarea:focus {
 }
 
 .onboarding {
-  max-width: 960px;
-  margin: 1rem auto;
-  padding: 1.75rem;
+  display: flex;
+  flex-direction: column;
+}
+
+.modal.wide .onboarding h1 {
+  font-size: 1.3rem;
+  margin-bottom: 0.4rem;
+}
+
+.modal.wide {
+  width: min(860px, 100%);
 }
 
 .progress {
@@ -2162,9 +2175,6 @@ label.inline {
   animation: rise 0.18s ease-out;
 }
 
-.modal.wide {
-  width: min(680px, 100%);
-}
 
 .modal-head {
   display: flex;
@@ -2346,5 +2356,87 @@ label.inline {
   .modal-backdrop,
   .modal {
     animation: none;
+  }
+}
+
+/* Account menu */
+.account-menu {
+  position: relative;
+}
+
+.avatar-button {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: var(--accent-soft);
+  color: var(--text);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  transition: border-color 0.15s;
+}
+
+.avatar-button:hover,
+.avatar-button.open {
+  border-color: var(--gold);
+}
+
+.menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  width: 240px;
+  background: var(--bg-raised);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 0.4rem;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
+  display: flex;
+  flex-direction: column;
+  z-index: 30;
+  animation: rise 0.15s ease-out;
+}
+
+.menu-who {
+  display: flex;
+  flex-direction: column;
+  padding: 0.6rem 0.75rem 0.7rem;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 0.3rem;
+}
+
+.menu-who .muted {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.menu-item {
+  display: block;
+  width: 100%;
+  padding: 0.5rem 0.75rem;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.menu-item:hover {
+  background: var(--bg-hover);
+}
+
+.tonight .welcome .btn {
+  margin-top: 0.5rem;
+}
+
+@media (max-width: 640px) {
+  .safe-switch span:not(.safe-knob) {
+    display: none;
   }
 }
