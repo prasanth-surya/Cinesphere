@@ -46,9 +46,12 @@ func (s *Service) Art(ctx context.Context) (Art, error) {
 			}
 			page, err := s.tmdb.Discover(ctx, kind, p)
 			if err != nil {
-				// TMDB sometimes refuses a burst; one more try after a breath.
-				time.Sleep(700 * time.Millisecond)
-				if page, err = s.tmdb.Discover(ctx, kind, p); err != nil {
+				// TMDB sometimes refuses a burst; try again after a breath, twice.
+				for try := 1; err != nil && try <= 2; try++ {
+					time.Sleep(time.Duration(try) * time.Second)
+					page, err = s.tmdb.Discover(ctx, kind, p)
+				}
+				if err != nil {
 					return
 				}
 			}
@@ -95,8 +98,14 @@ func (s *Service) Art(ctx context.Context) (Art, error) {
 	}
 	wg.Wait()
 
+	// A full set is good for a day. A set with holes, which happens when
+	// TMDB refuses a burst, is tried again a few minutes later.
+	at := time.Now()
+	if len(art.Genres) < len(seen) || len(art.Moods) < len(profile.Moods) || len(art.Styles) < len(profile.Styles) {
+		at = at.Add(-24*time.Hour + 3*time.Minute)
+	}
 	s.artMu.Lock()
-	s.art, s.artAt = &art, time.Now()
+	s.art, s.artAt = &art, at
 	s.artMu.Unlock()
 	return art, nil
 }
@@ -107,6 +116,5 @@ func (s *Service) handleArt(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, http.StatusBadGateway, "could not load the pictures")
 		return
 	}
-	w.Header().Set("Cache-Control", "public, max-age=3600")
 	httpx.JSON(w, http.StatusOK, art)
 }
