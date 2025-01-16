@@ -15,7 +15,7 @@ function useSubmit(path: string) {
     try {
       const user = await api.post<User>(path, body)
       qc.setQueryData(['me'], user)
-      navigate(path.endsWith('register') ? '/onboarding' : '/')
+      navigate('/')
     } catch (e) {
       setError(e instanceof ApiError ? e.message : 'Could not reach the server')
     } finally {

@@ -6,6 +6,7 @@ import { Row } from '../components/Row'
 import { SkeletonGrid } from '../components/Skeleton'
 import { TitleCard } from '../components/TitleCard'
 import { usePageTitle } from '../title'
+import { openOnboarding } from '../onboarding'
 import { useGiveVerdict } from '../feedback'
 import { useProfile } from '../profile'
 
@@ -76,9 +77,9 @@ export function Home() {
         <div className="card welcome">
           <h2>A few questions first</h2>
           <p className="muted">Five minutes, and the picks will be about you.</p>
-          <Link className="btn" to="/onboarding">
+          <button className="btn" onClick={openOnboarding}>
             Start
-          </Link>
+          </button>
         </div>
       )}
 
