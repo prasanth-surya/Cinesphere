@@ -132,29 +132,41 @@ function Shelf({
 }) {
   return (
     <div className="shelf">
-      <div className="shelf-row">
+      <div className="actions">
         {entry ? (
-          <>
-            <button className="btn btn-ghost" onClick={onRemove}>
-              Remove from watchlist
-            </button>
-            {!outOn && (
-              <label className="check">
-                <input type="checkbox" checked={!!entry.watched_at} onChange={(e) => onWatched(e.target.checked)} />
-                Watched
-              </label>
-            )}
-          </>
+          <button className="btn btn-ghost on" onClick={onRemove} aria-pressed="true" title="Remove from watchlist">
+            <Bookmark filled />
+            In watchlist
+          </button>
         ) : (
           <button className="btn btn-ghost" onClick={onAdd}>
-            + Watchlist
+            <Bookmark />
+            Watchlist
+          </button>
+        )}
+        {entry && !outOn && (
+          <button className={`btn btn-ghost ${entry.watched_at ? 'on' : ''}`} onClick={() => onWatched(!entry.watched_at)} aria-pressed={!!entry.watched_at}>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z" />
+              <circle cx="12" cy="12" r="3" />
+            </svg>
+            {entry.watched_at ? 'Watched' : 'Mark watched'}
           </button>
         )}
         {outOn ? <span className="coming">Out on {longDate(outOn)}</span> : <LogWatch kind={kind} id={id} />}
+        {!outOn && <ReviewBox kind={kind} id={id} />}
+        <AddToCollection kind={kind} id={id} />
       </div>
-      {outOn ? <p className="muted small">Ratings and reviews open once it is out.</p> : <ReviewBox kind={kind} id={id} />}
-      <AddToCollection kind={kind} id={id} />
+      {outOn && <p className="muted small">Ratings and reviews open once it is out.</p>}
       <VerdictButtons kind={kind} id={id} />
     </div>
+  )
+}
+
+function Bookmark({ filled = false }: { filled?: boolean }) {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill={filled ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true">
+      <path d="M6 3h12v18l-6-4-6 4z" />
+    </svg>
   )
 }
