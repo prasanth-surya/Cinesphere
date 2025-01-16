@@ -130,3 +130,18 @@ func TestRenameAndDelete(t *testing.T) {
 		t.Fatalf("login after delete: %d", res.StatusCode)
 	}
 }
+
+func TestTidyNameCapitalisesLowercaseNames(t *testing.T) {
+	cases := map[string]string{
+		"prasanth remella": "Prasanth Remella",
+		"  ana   b ":       "Ana B",
+		"McCoy":            "McCoy",
+		"Ana":              "Ana",
+		"":                 "",
+	}
+	for in, want := range cases {
+		if got := auth.TidyName(in); got != want {
+			t.Errorf("TidyName(%q) = %q, want %q", in, got, want)
+		}
+	}
+}

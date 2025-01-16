@@ -42,7 +42,7 @@ func New(db *pgxpool.Pool) *Service {
 
 func (s *Service) Register(ctx context.Context, email, name, password string) (User, string, error) {
 	email = strings.ToLower(strings.TrimSpace(email))
-	name = strings.TrimSpace(name)
+	name = TidyName(name)
 	if len(password) < 8 {
 		return User{}, "", ErrWeakPassword
 	}
@@ -121,7 +121,7 @@ func (s *Service) startSession(ctx context.Context, userID int64) (string, error
 
 func (s *Service) Rename(ctx context.Context, userID int64, name string) (User, error) {
 	var u User
-	err := s.db.QueryRow(ctx, `update users set name = $2 where id = $1 returning id, email, name, created_at`, userID, strings.TrimSpace(name)).
+	err := s.db.QueryRow(ctx, `update users set name = $2 where id = $1 returning id, email, name, created_at`, userID, TidyName(name)).
 		Scan(&u.ID, &u.Email, &u.Name, &u.CreatedAt)
 	return u, err
 }
