@@ -5,18 +5,22 @@ import { createPortal } from 'react-dom'
 // behind stops scrolling, and focus lands inside.
 export function Modal({ title, onClose, children, wide = false }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
   const box = useRef<HTMLDivElement>(null)
+  const close = useRef(onClose)
+  close.current = onClose
+  // Runs once when the dialog opens: a fresh onClose on each render must
+  // not re-run it, or focus would jump back to the first control mid-typing.
   useEffect(() => {
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && close.current()
     document.addEventListener('keydown', esc)
     const previous = document.body.style.overflow
     document.body.style.overflow = 'hidden'
-    const first = box.current?.querySelector<HTMLElement>('input, textarea, button, [tabindex]')
+    const first = box.current?.querySelector<HTMLElement>('.modal-body input, .modal-body textarea, .modal-body [role="checkbox"], .modal-body button')
     first?.focus()
     return () => {
       document.removeEventListener('keydown', esc)
       document.body.style.overflow = previous
     }
-  }, [onClose])
+  }, [])
   return createPortal(
     <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className={`modal ${wide ? 'wide' : ''}`} role="dialog" aria-modal="true" aria-label={title} ref={box}>
@@ -28,7 +32,7 @@ export function Modal({ title, onClose, children, wide = false }: { title: strin
             </svg>
           </button>
         </div>
-        {children}
+        <div className="modal-body">{children}</div>
       </div>
     </div>,
     document.body,
