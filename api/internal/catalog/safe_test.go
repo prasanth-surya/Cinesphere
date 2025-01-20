@@ -61,7 +61,11 @@ func TestSafeModeHidesAdultRatedTitles(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	titles := func(mode string) []string {
+	type row struct {
+		Title, Cert string
+		Hidden      bool
+	}
+	titles := func(mode string) []row {
 		req, _ := http.NewRequest("GET", srv.URL+"/api/catalog/movie", nil)
 		if mode != "" {
 			req.AddCookie(&http.Cookie{Name: "cs_safe", Value: mode})
@@ -73,18 +77,26 @@ func TestSafeModeHidesAdultRatedTitles(t *testing.T) {
 		defer res.Body.Close()
 		var page tmdb.Page
 		json.NewDecoder(res.Body).Decode(&page)
-		var names []string
+		var out []row
 		for _, r := range page.Results {
-			names = append(names, r.Title)
+			out = append(out, row{r.Title, r.Certification, r.Hidden})
 		}
-		return names
+		return out
 	}
-	if got := titles(""); len(got) != 5 {
-		t.Fatalf("without safe mode: %v", got)
+	plain := titles("")
+	if len(plain) != 5 || plain[0].Hidden || plain[0].Title != "Grown Up" {
+		t.Fatalf("without safe mode: %v", plain)
 	}
-	got := titles("1")
-	if len(got) != 3 || got[0] != "For Everyone" || got[1] != "Unrated" || got[2] != "For Kids" {
-		t.Fatalf("safe mode: %v", got)
+	// Safe mode keeps every slot; the adult ones are blanked and say why.
+	safe := titles("1")
+	want := []row{{"", "A", true}, {"For Everyone", "", false}, {"Unrated", "", false}, {"", "", true}, {"For Kids", "", false}}
+	if len(safe) != 5 {
+		t.Fatalf("safe mode: %v", safe)
+	}
+	for i := range want {
+		if safe[i] != want[i] {
+			t.Fatalf("safe mode slot %d: %+v, want %+v", i, safe[i], want[i])
+		}
 	}
 	if calls != 4 {
 		t.Fatalf("certificate calls: %d", calls)
@@ -94,7 +106,17 @@ func TestSafeModeHidesAdultRatedTitles(t *testing.T) {
 		t.Fatalf("certificates should be cached, calls: %d", calls)
 	}
 	// Kids mode keeps only what is certified for children; unrated goes too.
-	if got := titles("kids"); len(got) != 1 || got[0] != "For Kids" {
-		t.Fatalf("kids mode: %v", got)
+	kids := titles("kids")
+	shown := 0
+	for _, r := range kids {
+		if !r.Hidden {
+			shown++
+			if r.Title != "For Kids" {
+				t.Fatalf("kids mode showed %+v", r)
+			}
+		}
+	}
+	if len(kids) != 5 || shown != 1 {
+		t.Fatalf("kids mode: %v", kids)
 	}
 }

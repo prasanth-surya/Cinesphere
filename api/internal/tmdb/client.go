@@ -105,6 +105,8 @@ type Title struct {
 	VoteAverage      float64 `json:"vote_average"`
 	VoteCount        int     `json:"vote_count"`
 	Adult            bool    `json:"adult,omitempty"`
+	Hidden           bool    `json:"hidden,omitempty"`        // kept in place by safe mode, details blanked
+	Certification    string  `json:"certification,omitempty"` // only on hidden titles, to say why
 }
 
 type Page struct {

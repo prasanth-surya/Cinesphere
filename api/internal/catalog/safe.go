@@ -119,3 +119,25 @@ func itoa(n int) string {
 	}
 	return string(b)
 }
+
+// Mark is Filter for paged lists: a title the mode hides stays in its
+// slot, blanked, with the certificate that hid it, so a page keeps its
+// shape and says why a slot is empty. The count of hidden slots comes back too.
+func (s *Service) Mark(ctx context.Context, mode Mode, titles []tmdb.Title) ([]tmdb.Title, int) {
+	if len(titles) == 0 || mode == Everything {
+		return titles, 0
+	}
+	certs := s.certifications(ctx, titles)
+	out := make([]tmdb.Title, 0, len(titles))
+	hidden := 0
+	for _, t := range titles {
+		cert := certs[key(t.Kind, t.ID)]
+		hide := t.Adult || (mode == KidsOnly && !tmdb.KidRated(cert)) || (mode == SafeOnly && tmdb.AdultRated(cert))
+		if hide {
+			hidden++
+			t = tmdb.Title{ID: t.ID, Kind: t.Kind, Hidden: true, Certification: cert}
+		}
+		out = append(out, t)
+	}
+	return out, hidden
+}

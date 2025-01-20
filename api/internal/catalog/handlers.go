@@ -125,9 +125,7 @@ func (s *Service) handleBrowse(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if SafeMode(r) {
-		before := len(page.Results)
-		page.Results = s.Filter(r.Context(), Level(r), page.Results)
-		page.Hidden = before - len(page.Results)
+		page.Results, page.Hidden = s.Mark(r.Context(), Level(r), page.Results)
 	}
 	httpx.JSON(w, http.StatusOK, page)
 }
@@ -149,9 +147,7 @@ func (s *Service) handleSearch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if SafeMode(r) {
-		before := len(page.Results)
-		page.Results = s.Filter(r.Context(), Level(r), page.Results)
-		page.Hidden = before - len(page.Results)
+		page.Results, page.Hidden = s.Mark(r.Context(), Level(r), page.Results)
 	}
 	httpx.JSON(w, http.StatusOK, page)
 }
