@@ -2919,7 +2919,7 @@ label.inline {
 
 .palette {
   width: min(640px, 100%);
-  max-height: 80vh;
+  max-height: min(600px, 80vh);
   display: flex;
   flex-direction: column;
   background: var(--bg-raised);
