@@ -2,7 +2,6 @@ import { Link, NavLink, Outlet } from 'react-router-dom'
 import { useEffect, useState } from 'react'
 import { useUser } from './auth'
 import { Logo } from './components/Logo'
-import { Bell } from './components/Bell'
 import { SafeSwitch } from './components/SafeSwitch'
 import { AccountMenu } from './components/AccountMenu'
 import { OnboardingDialog } from './components/OnboardingDialog'
@@ -53,10 +52,7 @@ export function App() {
         <div className="account">
           <SafeSwitch />
           {isPending ? null : user ? (
-            <>
-              <Bell />
-              <AccountMenu user={user} />
-            </>
+            <AccountMenu user={user} />
           ) : (
             <>
               <Link className="btn btn-ghost" to="/sign-in">
