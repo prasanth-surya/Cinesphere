@@ -3091,3 +3091,28 @@ label.inline {
     display: none;
   }
 }
+
+/* A slot safe mode kept but blanked */
+.hidden-poster {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  color: var(--muted);
+  background: repeating-linear-gradient(135deg, var(--bg-raised) 0 10px, var(--bg) 10px 20px);
+  border: 1px dashed var(--line);
+}
+
+.hidden-cert {
+  font-size: 0.75rem;
+  letter-spacing: 0.04em;
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+}
+
+.hidden-card:hover .hidden-poster {
+  border-color: var(--gold);
+  color: var(--gold);
+}
