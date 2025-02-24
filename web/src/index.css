@@ -3092,3 +3092,21 @@ label.inline {
   }
 }
 
+
+/* Text areas never collapse: full width, a sensible height, grow only downwards */
+textarea {
+  display: block;
+  width: 100%;
+  min-width: 100%;
+  max-width: 100%;
+  min-height: 110px;
+  max-height: 320px;
+  resize: vertical;
+  line-height: 1.5;
+}
+
+.form label > input,
+.form label > select,
+.log-watch label > input {
+  width: 100%;
+}
