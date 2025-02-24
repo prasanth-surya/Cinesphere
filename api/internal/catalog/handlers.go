@@ -119,7 +119,7 @@ func (s *Service) handleBrowse(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, http.StatusBadRequest, "sort must be popular, rating or newest")
 		return
 	}
-	page, err := s.Refill(r.Context(), Level(r), p.Page, func(n int) (tmdb.Page, error) {
+	page, err := s.Paged(r.Context(), Level(r), "browse:"+kind+":"+listKey(r), p.Page, func(n int) (tmdb.Page, error) {
 		p.Page = n
 		return s.Browse(r.Context(), kind, p)
 	})
@@ -141,7 +141,7 @@ func (s *Service) handleSearch(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, http.StatusBadRequest, "q is required")
 		return
 	}
-	page, err := s.Refill(r.Context(), Level(r), atoi(r.URL.Query().Get("page")), func(n int) (tmdb.Page, error) {
+	page, err := s.Paged(r.Context(), Level(r), "search:"+kind+":"+query, atoi(r.URL.Query().Get("page")), func(n int) (tmdb.Page, error) {
 		return s.Search(r.Context(), kind, query, n)
 	})
 	if err != nil {
@@ -212,4 +212,11 @@ func (s *Service) handlePerson(w http.ResponseWriter, r *http.Request) {
 		p.Crew = s.Filter(r.Context(), Level(r), p.Crew)
 	}
 	httpx.JSON(w, http.StatusOK, p)
+}
+
+// listKey names a list by its query, page aside, so one walk serves all its pages.
+func listKey(r *http.Request) string {
+	q := r.URL.Query()
+	q.Del("page")
+	return q.Encode()
 }

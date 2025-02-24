@@ -327,7 +327,8 @@ func (s *Service) handleMood(w http.ResponseWriter, r *http.Request) {
 	if p := r.URL.Query().Get("page"); p != "" {
 		page, _ = strconv.Atoi(p)
 	}
-	out, err := s.catalog.Refill(r.Context(), catalog.Level(r), page, func(n int) (tmdb.Page, error) {
+	key := "mood:" + r.PathValue("mood") + ":" + kind + ":" + strconv.FormatInt(userID, 10)
+	out, err := s.catalog.Paged(r.Context(), catalog.Level(r), key, page, func(n int) (tmdb.Page, error) {
 		return s.ByMood(r.Context(), userID, r.PathValue("mood"), kind, n)
 	})
 	if errors.Is(err, ErrBadAnswers) {

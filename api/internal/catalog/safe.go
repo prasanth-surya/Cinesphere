@@ -119,28 +119,3 @@ func itoa(n int) string {
 	}
 	return string(b)
 }
-
-// Refill serves a full page under safe mode. Each page of ours reads two
-// TMDB pages, drops what the mode hides, and keeps the first twenty, so
-// pages stay full and nothing points at what was left out.
-func (s *Service) Refill(ctx context.Context, mode Mode, page int, fetch func(page int) (tmdb.Page, error)) (tmdb.Page, error) {
-	if page < 1 {
-		page = 1
-	}
-	if mode == Everything {
-		return fetch(page)
-	}
-	first, err := fetch(2*page - 1)
-	if err != nil {
-		return first, err
-	}
-	results := first.Results
-	if second, err := fetch(2 * page); err == nil {
-		results = append(results, second.Results...)
-	}
-	results = s.Filter(ctx, mode, results)
-	if len(results) > 20 {
-		results = results[:20]
-	}
-	return tmdb.Page{Page: page, TotalPages: (first.TotalPages + 1) / 2, TotalResults: first.TotalResults, Results: results}, nil
-}

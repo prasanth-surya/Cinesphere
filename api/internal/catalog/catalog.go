@@ -26,8 +26,9 @@ type Service struct {
 	tmdb    *tmdb.Client
 	country string
 
-	mu     sync.Mutex
-	extras map[string]cachedExtras
+	mu      sync.Mutex
+	extras  map[string]cachedExtras
+	streams streams
 }
 
 type cachedExtras struct {
