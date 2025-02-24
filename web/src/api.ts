@@ -46,13 +46,10 @@ export interface Title {
   popularity: number
   vote_average: number
   vote_count: number
-  hidden?: boolean
-  certification?: string
 }
 
 export interface Page {
   page: number
-  hidden?: number
   total_pages: number
   total_results: number
   results: Title[]

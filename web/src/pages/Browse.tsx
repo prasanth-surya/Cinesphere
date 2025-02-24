@@ -206,7 +206,6 @@ export function Browse() {
           </button>
           <span className="muted">
             Page {f.page} of {Math.min(page.data.total_pages, 500)}
-            {page.data.hidden ? ` · ${page.data.hidden} hidden by safe mode` : ''}
           </span>
           <button
             className="btn btn-ghost"

@@ -72,10 +72,7 @@ export function Mood() {
             <button className="btn btn-ghost" disabled={page <= 1} onClick={() => set({ page: String(page - 1) })}>
               Previous
             </button>
-            <span className="muted">
-              Page {page}
-              {results.data?.hidden ? ` · ${results.data.hidden} hidden by safe mode` : ''}
-            </span>
+            <span className="muted">Page {page}</span>
             <button className="btn btn-ghost" onClick={() => set({ page: String(page + 1) })}>
               Next
             </button>
