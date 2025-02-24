@@ -119,13 +119,13 @@ func (s *Service) handleBrowse(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, http.StatusBadRequest, "sort must be popular, rating or newest")
 		return
 	}
-	page, err := s.Browse(r.Context(), kind, p)
+	page, err := s.Refill(r.Context(), Level(r), p.Page, func(n int) (tmdb.Page, error) {
+		p.Page = n
+		return s.Browse(r.Context(), kind, p)
+	})
 	if err != nil {
 		upstream(w, err)
 		return
-	}
-	if SafeMode(r) {
-		page.Results, page.Hidden = s.Mark(r.Context(), Level(r), page.Results)
 	}
 	httpx.JSON(w, http.StatusOK, page)
 }
@@ -141,13 +141,12 @@ func (s *Service) handleSearch(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, http.StatusBadRequest, "q is required")
 		return
 	}
-	page, err := s.Search(r.Context(), kind, query, atoi(r.URL.Query().Get("page")))
+	page, err := s.Refill(r.Context(), Level(r), atoi(r.URL.Query().Get("page")), func(n int) (tmdb.Page, error) {
+		return s.Search(r.Context(), kind, query, n)
+	})
 	if err != nil {
 		upstream(w, err)
 		return
-	}
-	if SafeMode(r) {
-		page.Results, page.Hidden = s.Mark(r.Context(), Level(r), page.Results)
 	}
 	httpx.JSON(w, http.StatusOK, page)
 }

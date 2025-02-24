@@ -26,12 +26,16 @@ func TestSafeModeHidesAdultRatedTitles(t *testing.T) {
 	if err := db.Migrate(context.Background(), pool); err != nil {
 		t.Fatal(err)
 	}
-	pool.Exec(context.Background(), `delete from titles where tmdb_id in (9301, 9302, 9303, 9304, 9305)`)
+	pool.Exec(context.Background(), `delete from titles where tmdb_id in (9301, 9302, 9303, 9304, 9305, 9306)`)
 	calls := 0
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/discover/movie":
-			w.Write([]byte(`{"page":1,"total_pages":1,"total_results":4,"results":[
+			if r.URL.Query().Get("page") == "2" {
+				w.Write([]byte(`{"page":2,"total_pages":2,"total_results":6,"results":[{"id":9306,"title":"Second Page","genre_ids":[]}]}`))
+				return
+			}
+			w.Write([]byte(`{"page":1,"total_pages":2,"total_results":6,"results":[
 			  {"id":9301,"title":"Grown Up","genre_ids":[]},
 			  {"id":9302,"title":"For Everyone","genre_ids":[]},
 			  {"id":9303,"title":"Unrated","genre_ids":[]},
@@ -46,7 +50,7 @@ func TestSafeModeHidesAdultRatedTitles(t *testing.T) {
 		case "/movie/9303/release_dates":
 			calls++
 			w.Write([]byte(`{"results":[]}`))
-		case "/movie/9305/release_dates":
+		case "/movie/9305/release_dates", "/movie/9306/release_dates":
 			calls++
 			w.Write([]byte(`{"results":[{"iso_3166_1":"IN","release_dates":[{"certification":"U"}]}]}`))
 		default:
@@ -61,11 +65,7 @@ func TestSafeModeHidesAdultRatedTitles(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	type row struct {
-		Title, Cert string
-		Hidden      bool
-	}
-	titles := func(mode string) []row {
+	titles := func(mode string) ([]string, int) {
 		req, _ := http.NewRequest("GET", srv.URL+"/api/catalog/movie", nil)
 		if mode != "" {
 			req.AddCookie(&http.Cookie{Name: "cs_safe", Value: mode})
@@ -77,46 +77,35 @@ func TestSafeModeHidesAdultRatedTitles(t *testing.T) {
 		defer res.Body.Close()
 		var page tmdb.Page
 		json.NewDecoder(res.Body).Decode(&page)
-		var out []row
+		var names []string
 		for _, r := range page.Results {
-			out = append(out, row{r.Title, r.Certification, r.Hidden})
+			names = append(names, r.Title)
 		}
-		return out
+		return names, page.TotalPages
 	}
-	plain := titles("")
-	if len(plain) != 5 || plain[0].Hidden || plain[0].Title != "Grown Up" {
-		t.Fatalf("without safe mode: %v", plain)
+	if got, pages := titles(""); len(got) != 5 || pages != 2 {
+		t.Fatalf("without safe mode: %v (%d pages)", got, pages)
 	}
-	// Safe mode keeps every slot; the adult ones are blanked and say why.
-	safe := titles("1")
-	want := []row{{"", "A", true}, {"For Everyone", "", false}, {"Unrated", "", false}, {"", "", true}, {"For Kids", "", false}}
-	if len(safe) != 5 {
-		t.Fatalf("safe mode: %v", safe)
+	// Safe mode reads two TMDB pages for one of ours, so the page stays full.
+	got, pages := titles("1")
+	want := []string{"For Everyone", "Unrated", "For Kids", "Second Page"}
+	if len(got) != len(want) || pages != 1 {
+		t.Fatalf("safe mode: %v (%d pages)", got, pages)
 	}
 	for i := range want {
-		if safe[i] != want[i] {
-			t.Fatalf("safe mode slot %d: %+v, want %+v", i, safe[i], want[i])
+		if got[i] != want[i] {
+			t.Fatalf("safe mode: %v, want %v", got, want)
 		}
 	}
-	if calls != 4 {
+	if calls != 5 {
 		t.Fatalf("certificate calls: %d", calls)
 	}
 	titles("1")
-	if calls != 4 {
+	if calls != 5 {
 		t.Fatalf("certificates should be cached, calls: %d", calls)
 	}
 	// Kids mode keeps only what is certified for children; unrated goes too.
-	kids := titles("kids")
-	shown := 0
-	for _, r := range kids {
-		if !r.Hidden {
-			shown++
-			if r.Title != "For Kids" {
-				t.Fatalf("kids mode showed %+v", r)
-			}
-		}
-	}
-	if len(kids) != 5 || shown != 1 {
-		t.Fatalf("kids mode: %v", kids)
+	if got, _ := titles("kids"); len(got) != 2 || got[0] != "For Kids" || got[1] != "Second Page" {
+		t.Fatalf("kids mode: %v", got)
 	}
 }

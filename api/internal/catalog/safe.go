@@ -120,24 +120,27 @@ func itoa(n int) string {
 	return string(b)
 }
 
-// Mark is Filter for paged lists: a title the mode hides stays in its
-// slot, blanked, with the certificate that hid it, so a page keeps its
-// shape and says why a slot is empty. The count of hidden slots comes back too.
-func (s *Service) Mark(ctx context.Context, mode Mode, titles []tmdb.Title) ([]tmdb.Title, int) {
-	if len(titles) == 0 || mode == Everything {
-		return titles, 0
+// Refill serves a full page under safe mode. Each page of ours reads two
+// TMDB pages, drops what the mode hides, and keeps the first twenty, so
+// pages stay full and nothing points at what was left out.
+func (s *Service) Refill(ctx context.Context, mode Mode, page int, fetch func(page int) (tmdb.Page, error)) (tmdb.Page, error) {
+	if page < 1 {
+		page = 1
 	}
-	certs := s.certifications(ctx, titles)
-	out := make([]tmdb.Title, 0, len(titles))
-	hidden := 0
-	for _, t := range titles {
-		cert := certs[key(t.Kind, t.ID)]
-		hide := t.Adult || (mode == KidsOnly && !tmdb.KidRated(cert)) || (mode == SafeOnly && tmdb.AdultRated(cert))
-		if hide {
-			hidden++
-			t = tmdb.Title{ID: t.ID, Kind: t.Kind, Hidden: true, Certification: cert}
-		}
-		out = append(out, t)
+	if mode == Everything {
+		return fetch(page)
 	}
-	return out, hidden
+	first, err := fetch(2*page - 1)
+	if err != nil {
+		return first, err
+	}
+	results := first.Results
+	if second, err := fetch(2 * page); err == nil {
+		results = append(results, second.Results...)
+	}
+	results = s.Filter(ctx, mode, results)
+	if len(results) > 20 {
+		results = results[:20]
+	}
+	return tmdb.Page{Page: page, TotalPages: (first.TotalPages + 1) / 2, TotalResults: first.TotalResults, Results: results}, nil
 }

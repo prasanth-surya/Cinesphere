@@ -327,7 +327,9 @@ func (s *Service) handleMood(w http.ResponseWriter, r *http.Request) {
 	if p := r.URL.Query().Get("page"); p != "" {
 		page, _ = strconv.Atoi(p)
 	}
-	out, err := s.ByMood(r.Context(), userID, r.PathValue("mood"), kind, page)
+	out, err := s.catalog.Refill(r.Context(), catalog.Level(r), page, func(n int) (tmdb.Page, error) {
+		return s.ByMood(r.Context(), userID, r.PathValue("mood"), kind, n)
+	})
 	if errors.Is(err, ErrBadAnswers) {
 		httpx.Error(w, http.StatusNotFound, "no such mood")
 		return
@@ -335,9 +337,6 @@ func (s *Service) handleMood(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		httpx.Error(w, http.StatusBadGateway, "could not find anything right now")
 		return
-	}
-	if catalog.SafeMode(r) {
-		out.Results, out.Hidden = s.catalog.Mark(r.Context(), catalog.Level(r), out.Results)
 	}
 	httpx.JSON(w, http.StatusOK, out)
 }
