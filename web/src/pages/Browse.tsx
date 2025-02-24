@@ -191,7 +191,24 @@ export function Browse() {
         )}
         <div className="browse-results">
       {page.isError && <p className="error">Could not load titles. Try again in a moment.</p>}
-      {page.data && page.data.results.length === 0 && <p className="muted">Nothing matches. Try fewer filters.</p>}
+      {page.data && page.data.results.length === 0 && (
+        <div className="empty">
+          <h2>{f.page > 1 ? "That's all" : 'Nothing matches'}</h2>
+          <p className="muted">{f.page > 1 ? 'There is nothing past this page.' : f.q ? `No ${f.kind === 'tv' ? 'series' : 'movies'} called “${f.q}”.` : 'Try fewer filters.'}</p>
+          <div className="shelf-row" style={{ justifyContent: 'center' }}>
+            {f.page > 1 && (
+              <button className="btn btn-ghost" onClick={() => update({ page: 1 })}>
+                Back to the start
+              </button>
+            )}
+            {(active > 0 || f.q) && (
+              <button className="btn" onClick={() => update({ q: '', genres: [], language: '', year: '', from: '', to: '', rating: '', runtime: '', hidden: false })}>
+                Clear everything
+              </button>
+            )}
+          </div>
+        </div>
+      )}
       {page.isPending ? (
         <SkeletonGrid />
       ) : (
@@ -199,7 +216,7 @@ export function Browse() {
           {page.data?.results.map((t) => <TitleCard key={`${t.kind}-${t.id}`} title={t} />)}
         </div>
       )}
-      {page.data && page.data.total_pages > 1 && (
+      {page.data && page.data.total_pages > 1 && page.data.results.length > 0 && (
         <div className="pager">
           <button className="btn btn-ghost" disabled={f.page <= 1} onClick={() => update({ page: f.page - 1 })}>
             Previous

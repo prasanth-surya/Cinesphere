@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import { api, poster, type Page } from '../api'
 import { useArt } from '../art'
 import { TitleCard } from '../components/TitleCard'
+import { SkeletonGrid } from '../components/Skeleton'
 import { label } from '../profile'
 import { usePageTitle } from '../title'
 import { FilmIcon, TvIcon } from '../components/Icons'
@@ -64,19 +65,48 @@ export function Mood() {
             </div>
           </div>
           {results.isError && <p className="error">Could not load titles.</p>}
-          <div className={`grid ${results.isFetching ? 'dim' : ''}`}>
-            {results.data?.results.map((t) => <TitleCard key={`${t.kind}-${t.id}`} title={t} />)}
-          </div>
-          {results.data && results.data.results.length === 0 && <p className="muted">Nothing new for that mood; try another.</p>}
-          <div className="pager">
-            <button className="btn btn-ghost" disabled={page <= 1} onClick={() => set({ page: String(page - 1) })}>
-              Previous
-            </button>
-            <span className="muted">Page {page}</span>
-            <button className="btn btn-ghost" onClick={() => set({ page: String(page + 1) })}>
-              Next
-            </button>
-          </div>
+          {results.isPending && <SkeletonGrid />}
+          {results.data && results.data.results.length > 0 && (
+            <div className={`grid ${results.isFetching ? 'dim' : ''}`}>
+              {results.data.results.map((t) => <TitleCard key={`${t.kind}-${t.id}`} title={t} />)}
+            </div>
+          )}
+          {results.data && results.data.results.length === 0 && (
+            <div className="empty">
+              <h2>{page > 1 ? "That's all for this mood" : 'Nothing here yet'}</h2>
+              <p className="muted">
+                {page > 1
+                  ? `You've seen everything ${label('moods', mood).toLowerCase()} we could find${kind === 'tv' ? ' in series' : ''}.`
+                  : 'Nothing fits this mood in your languages right now. Try another mood, or switch to series.'}
+              </p>
+              <div className="shelf-row" style={{ justifyContent: 'center' }}>
+                {page > 1 && (
+                  <button className="btn btn-ghost" onClick={() => set({ page: '1' })}>
+                    Back to the start
+                  </button>
+                )}
+                <button className="btn btn-ghost" onClick={() => set({ kind: kind === 'tv' ? 'movie' : 'tv' })}>
+                  {kind === 'tv' ? 'Try movies' : 'Try series'}
+                </button>
+                <button className="btn" onClick={() => set({ mood: '' })}>
+                  Pick another mood
+                </button>
+              </div>
+            </div>
+          )}
+          {results.data && results.data.total_pages > 1 && results.data.results.length > 0 && (
+            <div className="pager">
+              <button className="btn btn-ghost" disabled={page <= 1} onClick={() => set({ page: String(page - 1) })}>
+                Previous
+              </button>
+              <span className="muted">
+                Page {page} of {Math.min(results.data.total_pages, 500)}
+              </span>
+              <button className="btn btn-ghost" disabled={page >= Math.min(results.data.total_pages, 500)} onClick={() => set({ page: String(page + 1) })}>
+                Next
+              </button>
+            </div>
+          )}
         </>
       )}
     </div>
