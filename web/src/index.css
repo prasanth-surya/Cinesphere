@@ -11,6 +11,8 @@
   --accent-ink: #ffffff;
   --accent-glow: rgba(124, 92, 255, 0.45);
   --gold: var(--accent-light);
+  --star: #f4c663;
+  --star-glow: rgba(244, 198, 99, 0.55);
   --danger: #ff7a7a;
   --radius: 12px;
   font-family: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
@@ -182,7 +184,7 @@ kbd {
 }
 
 .meta .star-icon {
-  color: var(--gold);
+  color: var(--star);
 }
 
 .dot {
@@ -574,8 +576,8 @@ textarea:focus {
 }
 
 .star.on {
-  color: var(--gold);
-  filter: drop-shadow(0 0 4px var(--accent-glow));
+  color: var(--star);
+  filter: drop-shadow(0 0 4px var(--star-glow));
 }
 
 .star.twinkle {
@@ -623,15 +625,15 @@ textarea:focus {
 @keyframes twinkle {
   0% {
     transform: scale(1);
-    filter: drop-shadow(0 0 2px rgba(124, 92, 255, 0.4));
+    filter: drop-shadow(0 0 2px rgba(244, 198, 99, 0.4));
   }
   40% {
     transform: scale(1.35) rotate(-8deg);
-    filter: drop-shadow(0 0 14px rgba(185, 166, 255, 1)) brightness(1.5);
+    filter: drop-shadow(0 0 14px rgba(244, 198, 99, 1)) brightness(1.4);
   }
   100% {
     transform: scale(1);
-    filter: drop-shadow(0 0 4px var(--accent-glow));
+    filter: drop-shadow(0 0 4px var(--star-glow));
   }
 }
 
@@ -1818,7 +1820,7 @@ label.inline {
 }
 
 .stars-static {
-  color: var(--gold);
+  color: var(--star);
   display: inline-flex;
   gap: 1px;
 }
