@@ -1,0 +1,510 @@
+package assistant
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"sort"
+	"strings"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/prasanth-surya/Cinesphere/api/internal/auth"
+	"github.com/prasanth-surya/Cinesphere/api/internal/catalog"
+	"github.com/prasanth-surya/Cinesphere/api/internal/feedback"
+	"github.com/prasanth-surya/Cinesphere/api/internal/httpx"
+	"github.com/prasanth-surya/Cinesphere/api/internal/profile"
+	"github.com/prasanth-surya/Cinesphere/api/internal/suggest"
+	"github.com/prasanth-surya/Cinesphere/api/internal/tmdb"
+)
+
+const maxPicks = 8
+
+// Answer is what comes back: a line of text, the titles it refers to,
+// and a few things to ask next.
+type Answer struct {
+	Reply  string       `json:"reply"`
+	Picks  []tmdb.Title `json:"picks"`
+	Chips  []string     `json:"chips"`
+	Intent Intent       `json:"intent"`
+}
+
+type Service struct {
+	db      *pgxpool.Pool
+	auth    *auth.Service
+	catalog *catalog.Service
+	profile *profile.Service
+	tmdb    *tmdb.Client
+}
+
+func New(db *pgxpool.Pool, a *auth.Service, c *catalog.Service, p *profile.Service, t *tmdb.Client) *Service {
+	return &Service{db: db, auth: a, catalog: c, profile: p, tmdb: t}
+}
+
+func (s *Service) Routes(mux *http.ServeMux) {
+	mux.HandleFunc("POST /api/ask", s.handleAsk)
+}
+
+func (s *Service) handleAsk(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Message  string  `json:"message"`
+		Previous *Intent `json:"previous"` // what the last answer was about, for follow-ups
+	}
+	if err := httpx.Decode(r, &in); err != nil || strings.TrimSpace(in.Message) == "" || len(in.Message) > 300 {
+		httpx.Error(w, http.StatusBadRequest, "ask something")
+		return
+	}
+	var userID int64
+	if c, err := r.Cookie("cs_session"); err == nil {
+		if u, err := s.auth.UserByToken(r.Context(), c.Value); err == nil {
+			userID = u.ID
+		}
+	}
+	a, err := s.Ask(r.Context(), userID, catalog.Level(r), in.Message, in.Previous)
+	if err != nil {
+		httpx.Error(w, http.StatusBadGateway, "could not look that up right now")
+		return
+	}
+	httpx.JSON(w, http.StatusOK, a)
+}
+
+// vocab is the genre and language names the parser can recognise.
+func (s *Service) vocab(ctx context.Context) (map[string]int, map[string]string, map[int]string, map[string]string) {
+	genres := map[string]int{}
+	genreName := map[int]string{}
+	for _, kind := range []string{"movie", "tv"} {
+		gs, _ := s.catalog.Genres(ctx, kind)
+		for _, g := range gs {
+			genres[strings.ToLower(g.Name)] = g.ID
+			genreName[g.ID] = g.Name
+		}
+	}
+	langs := map[string]string{}
+	langName := map[string]string{}
+	ls, _ := s.catalog.Languages(ctx)
+	for _, l := range ls {
+		langs[strings.ToLower(l.EnglishName)] = l.Code
+		langName[l.Code] = l.EnglishName
+	}
+	for code, name := range map[string]string{"ja": "Japanese", "ko": "Korean", "zh": "Chinese", "hi": "Hindi", "te": "Telugu", "ta": "Tamil", "ml": "Malayalam", "kn": "Kannada"} {
+		if _, ok := langName[code]; !ok {
+			langName[code] = name
+		}
+	}
+	return genres, langs, genreName, langName
+}
+
+// Ask answers one question for one person (userID 0 when signed out).
+func (s *Service) Ask(ctx context.Context, userID int64, mode catalog.Mode, text string, previous *Intent) (Answer, error) {
+	genres, langs, genreName, langName := s.vocab(ctx)
+	it := Parse(text, genres, langs)
+	if previous != nil {
+		it = Merge(*previous, it)
+	}
+	a := Answer{Intent: it, Picks: []tmdb.Title{}}
+
+	var prof profile.Profile
+	if userID > 0 {
+		prof, _ = s.profile.Get(ctx, userID)
+	}
+	skip := map[string]bool{}
+	if userID > 0 {
+		skip = s.seen(ctx, userID)
+		for k := range feedback.TurnedDown(ctx, s.db, userID) {
+			skip[k] = true
+		}
+	}
+	finish := func(picks []tmdb.Title, keepSeen bool) {
+		out := []tmdb.Title{}
+		for _, t := range picks {
+			if !keepSeen && skip[t.Kind+":"+itoa(t.ID)] {
+				continue
+			}
+			out = append(out, t)
+		}
+		out = s.catalog.Filter(ctx, mode, out)
+		if len(out) > maxPicks {
+			out = out[:maxPicks]
+		}
+		a.Picks = out
+	}
+
+	switch {
+	case it.Library != "":
+		if userID == 0 {
+			a.Reply = "Sign in and I can read your watchlist, diary and ratings."
+			a.Chips = []string{"Thrilling Telugu movies", "Something funny tonight", "Hidden gems"}
+			return a, nil
+		}
+		picks, reply := s.library(ctx, userID, it.Library)
+		finish(picks, true)
+		a.Reply = reply
+		if len(a.Picks) == 0 {
+			a.Reply = map[string]string{"watchlist": "Your watchlist is empty. Ask me for something and I'll find you a few.", "diary": "Nothing in your diary yet. Log what you watch and I'll keep track.", "ratings": "You haven't rated anything yet."}[it.Library]
+		}
+		a.Chips = []string{"What should I watch tonight", "Something short", "Hidden gems"}
+		return a, nil
+
+	case it.Like != "":
+		base, picks := s.similar(ctx, it.Like, it.Kind)
+		if base == nil {
+			a.Reply = fmt.Sprintf("I couldn't find anything called “%s”.", it.Like)
+			a.Chips = []string{"Thrilling movies", "Something funny", "What should I watch tonight"}
+			return a, nil
+		}
+		finish(picks, false)
+		a.Reply = fmt.Sprintf("If you liked %s, try these.", base.Title)
+		a.Chips = []string{"Something lighter", "Same but a series", "Hidden gems like it"}
+		return a, nil
+
+	case it.Person != "":
+		name, picks := s.byPerson(ctx, it.Person, it.Kind)
+		if name == "" {
+			a.Reply = fmt.Sprintf("I don't know anyone called “%s”.", it.Person)
+			a.Chips = []string{"Movies with Vijay Sethupathi", "Films by Christopher Nolan"}
+			return a, nil
+		}
+		finish(picks, false)
+		a.Reply = fmt.Sprintf("%s with %s.", kindWord(it.Kind, true), name)
+		a.Chips = []string{"Their best rated", "Something recent", "Hidden gems"}
+		return a, nil
+
+	case it.Query != "":
+		picks := s.search(ctx, it.Query)
+		finish(picks, true)
+		if len(a.Picks) == 0 {
+			a.Reply = "I couldn't find that. Try a mood, a genre, a language, or a title you liked."
+			a.Chips = []string{"Thrilling Telugu movies", "Something funny tonight", "Hidden gems", "What's on my watchlist"}
+			return a, nil
+		}
+		a.Reply = fmt.Sprintf("Here's what I found for “%s”.", it.Query)
+		a.Chips = []string{"Something like the first one", "Hidden gems", "What should I watch tonight"}
+		return a, nil
+	}
+
+	// A browse: moods and genres, languages, length, years.
+	p := tmdb.DiscoverParams{SortBy: "popularity.desc", MinVotes: 100, Runtime: it.Runtime, YearFrom: it.YearFrom, YearTo: it.YearTo}
+	kind := it.Kind
+	if kind == "" {
+		kind = "movie"
+		if len(prof.Kinds) == 1 && prof.Kinds[0] == "tv" {
+			kind = "tv"
+		}
+	}
+	p.Genres = append(p.Genres, it.Genres...)
+	for _, m := range it.Moods {
+		p.Genres = append(p.Genres, suggest.MoodGenres[m]...)
+	}
+	if len(p.Genres) == 0 && it.Suggest {
+		p.Genres = prof.Genres
+	}
+	if it.Hidden {
+		p.MinVotes, p.MaxVotes, p.SortBy = 150, 3000, "vote_average.desc"
+		p.MinRating = 7
+	}
+	languages := it.Languages
+	if len(languages) == 0 {
+		languages = prof.Languages
+	}
+	if len(languages) > 3 {
+		languages = languages[:3]
+	}
+	browse := func(p tmdb.DiscoverParams, languages []string) ([]tmdb.Title, error) {
+		if len(languages) == 0 {
+			page, err := s.catalog.Browse(ctx, kind, p)
+			return page.Results, err
+		}
+		var lists [][]tmdb.Title
+		for _, lang := range languages {
+			q := p
+			q.Language = lang
+			if page, err := s.catalog.Browse(ctx, kind, q); err == nil {
+				lists = append(lists, page.Results)
+			}
+		}
+		return deal(lists), nil
+	}
+	picks, err := browse(p, languages)
+	if err != nil {
+		return a, err
+	}
+	finish(picks, false)
+	// When every filter together finds nothing, let go of the tightest
+	// ones in turn and say so, rather than answer with an empty list.
+	relaxed := ""
+	if len(a.Picks) == 0 && p.Runtime != "" {
+		q := p
+		q.Runtime = ""
+		if picks, _ = browse(q, languages); len(picks) > 0 {
+			finish(picks, false)
+			relaxed = map[string]string{"short": "Nothing that short, so here they are at any length.", "long": "Nothing that long, so here they are at any length."}[p.Runtime]
+			it.Runtime = ""
+		}
+	}
+	if len(a.Picks) == 0 && (p.YearFrom > 0 || p.YearTo > 0) {
+		q := p
+		q.Runtime, q.YearFrom, q.YearTo = "", 0, 0
+		if picks, _ = browse(q, languages); len(picks) > 0 {
+			finish(picks, false)
+			relaxed = "Nothing from those years, so here they are from any year."
+			it.Runtime, it.YearFrom, it.YearTo = "", 0, 0
+		}
+	}
+	if len(a.Picks) == 0 && len(languages) > 0 {
+		q := p
+		q.Runtime, q.YearFrom, q.YearTo = "", 0, 0
+		if picks, _ = browse(q, nil); len(picks) > 0 {
+			finish(picks, false)
+			relaxed = "Nothing in those languages, so here they are from anywhere."
+			it.Runtime, it.YearFrom, it.YearTo = "", 0, 0
+			languages = nil
+		}
+	}
+	a.Reply = s.describe(it, kind, languages, genreName, langName, len(a.Picks))
+	if relaxed != "" {
+		a.Reply = relaxed + " " + a.Reply
+	}
+	it.Kind = kind
+	a.Intent = it
+	a.Chips = chipsFor(it, kind)
+	return a, nil
+}
+
+// describe says in a sentence what the picks are.
+func (s *Service) describe(it Intent, kind string, languages []string, genreName map[int]string, langName map[string]string, n int) string {
+	if n == 0 {
+		return "Nothing matches all of that. Drop a filter or try another mood."
+	}
+	var adj []string
+	adj = append(adj, it.Moods...)
+	if it.Hidden {
+		adj = append(adj, "under-the-radar")
+	}
+	var names []string
+	for _, g := range it.Genres {
+		if name := genreName[g]; name != "" {
+			names = append(names, strings.ToLower(name))
+		}
+	}
+	var langs []string
+	for _, l := range languages {
+		if name := langName[l]; name != "" {
+			langs = append(langs, name)
+		}
+	}
+	parts := []string{"Here are some"}
+	parts = append(parts, adj...)
+	parts = append(parts, langs...)
+	parts = append(parts, names...)
+	parts = append(parts, kindWord(kind, false))
+	tail := ""
+	switch it.Runtime {
+	case "short":
+		tail += " under 100 minutes"
+	case "long":
+		tail += " over two and a half hours"
+	}
+	switch {
+	case it.YearFrom > 0 && it.YearTo > 0 && it.YearFrom == it.YearTo:
+		tail += fmt.Sprintf(" from %d", it.YearFrom)
+	case it.YearFrom > 0 && it.YearTo > 0:
+		tail += fmt.Sprintf(" from the %ds", it.YearFrom)
+	case it.YearFrom > 0:
+		tail += fmt.Sprintf(" since %d", it.YearFrom)
+	case it.YearTo > 0:
+		tail += fmt.Sprintf(" from before %d", it.YearTo+1)
+	}
+	if it.Suggest && len(adj)+len(names) == 0 {
+		return "Going by your taste, these should land" + tail + "."
+	}
+	return strings.Join(parts, " ") + tail + "."
+}
+
+func chipsFor(it Intent, kind string) []string {
+	chips := []string{}
+	if kind == "tv" {
+		chips = append(chips, "Movies instead")
+	} else {
+		chips = append(chips, "Series instead")
+	}
+	if !contains(it.Moods, "light") && !contains(it.Moods, "funny") {
+		chips = append(chips, "Something lighter")
+	}
+	if !it.Hidden {
+		chips = append(chips, "Hidden gems")
+	}
+	if it.Runtime == "" {
+		chips = append(chips, "Something short")
+	}
+	if it.YearTo == 0 {
+		chips = append(chips, "Older ones")
+	}
+	return chips
+}
+
+func kindWord(kind string, capital bool) string {
+	w := "titles"
+	switch kind {
+	case "movie":
+		w = "movies"
+	case "tv":
+		w = "series"
+	}
+	if capital {
+		return strings.ToUpper(w[:1]) + w[1:]
+	}
+	return w
+}
+
+// seen is everything the person has already watched, rated or kept.
+func (s *Service) seen(ctx context.Context, userID int64) map[string]bool {
+	out := map[string]bool{}
+	rows, err := s.db.Query(ctx,
+		`select kind, tmdb_id from watchlist where user_id = $1 and watched_at is not null
+		 union select kind, tmdb_id from ratings where user_id = $1
+		 union select kind, tmdb_id from favourites where user_id = $1
+		 union select kind, tmdb_id from diary where user_id = $1`, userID)
+	if err != nil {
+		return out
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var kind string
+		var id int
+		if rows.Scan(&kind, &id) == nil {
+			out[kind+":"+itoa(id)] = true
+		}
+	}
+	return out
+}
+
+func (s *Service) library(ctx context.Context, userID int64, which string) ([]tmdb.Title, string) {
+	var query, reply string
+	switch which {
+	case "watchlist":
+		query = `select kind, tmdb_id from watchlist where user_id = $1 and watched_at is null order by added_at desc limit 20`
+		reply = "On your watchlist, newest first."
+	case "diary":
+		query = `select kind, tmdb_id from diary where user_id = $1 order by watched_on desc, id desc limit 20`
+		reply = "What you watched most recently."
+	default:
+		query = `select kind, tmdb_id from ratings where user_id = $1 order by stars desc, rated_at desc limit 20`
+		reply = "Your highest rated, best first."
+	}
+	rows, err := s.db.Query(ctx, query, userID)
+	if err != nil {
+		return nil, reply
+	}
+	defer rows.Close()
+	var out []tmdb.Title
+	seenHere := map[string]bool{}
+	for rows.Next() {
+		var kind string
+		var id int
+		if rows.Scan(&kind, &id) != nil || seenHere[kind+":"+itoa(id)] {
+			continue
+		}
+		seenHere[kind+":"+itoa(id)] = true
+		if t, err := s.catalog.Title(ctx, kind, id); err == nil {
+			out = append(out, t)
+		}
+	}
+	return out, reply
+}
+
+// similar finds the best match for a name, then what TMDB recommends after it.
+func (s *Service) similar(ctx context.Context, name, kind string) (*tmdb.Title, []tmdb.Title) {
+	kinds := []string{"movie", "tv"}
+	if kind != "" {
+		kinds = []string{kind}
+	}
+	var best *tmdb.Title
+	for _, k := range kinds {
+		page, err := s.catalog.Search(ctx, k, name, 1)
+		if err != nil {
+			continue
+		}
+		for i := range page.Results {
+			t := page.Results[i]
+			if best == nil || t.Popularity > best.Popularity {
+				best = &t
+			}
+		}
+	}
+	if best == nil {
+		return nil, nil
+	}
+	recs, err := s.tmdb.Recommendations(ctx, best.Kind, best.ID)
+	if err != nil {
+		return best, nil
+	}
+	return best, recs.Results
+}
+
+func (s *Service) byPerson(ctx context.Context, name, kind string) (string, []tmdb.Title) {
+	hits, err := s.tmdb.SearchPeople(ctx, name)
+	if err != nil || len(hits) == 0 {
+		return "", nil
+	}
+	p, err := s.tmdb.Person(ctx, hits[0].ID)
+	if err != nil {
+		return "", nil
+	}
+	all := append([]tmdb.Title{}, p.Cast...)
+	all = append(all, p.Crew...)
+	sort.SliceStable(all, func(i, j int) bool { return all[i].Popularity > all[j].Popularity })
+	var out []tmdb.Title
+	seenHere := map[string]bool{}
+	for _, t := range all {
+		if kind != "" && t.Kind != kind {
+			continue
+		}
+		if seenHere[t.Kind+":"+itoa(t.ID)] {
+			continue
+		}
+		seenHere[t.Kind+":"+itoa(t.ID)] = true
+		out = append(out, t)
+	}
+	return p.Name, out
+}
+
+func (s *Service) search(ctx context.Context, query string) []tmdb.Title {
+	var out []tmdb.Title
+	for _, k := range []string{"movie", "tv"} {
+		if page, err := s.catalog.Search(ctx, k, query, 1); err == nil {
+			out = append(out, page.Results...)
+		}
+	}
+	sort.SliceStable(out, func(i, j int) bool { return out[i].Popularity > out[j].Popularity })
+	return out
+}
+
+// deal takes turns from each list so one language never crowds out the rest.
+func deal(lists [][]tmdb.Title) []tmdb.Title {
+	var out []tmdb.Title
+	for i := 0; ; i++ {
+		added := false
+		for _, l := range lists {
+			if i < len(l) {
+				out = append(out, l[i])
+				added = true
+			}
+		}
+		if !added {
+			return out
+		}
+	}
+}
+
+func contains(list []string, v string) bool {
+	for _, x := range list {
+		if x == v {
+			return true
+		}
+	}
+	return false
+}
+
+func itoa(n int) string {
+	return fmt.Sprintf("%d", n)
+}

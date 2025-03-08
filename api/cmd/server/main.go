@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strconv"
 
+	"github.com/prasanth-surya/Cinesphere/api/internal/assistant"
 	"github.com/prasanth-surya/Cinesphere/api/internal/auth"
 	"github.com/prasanth-surya/Cinesphere/api/internal/catalog"
 	"github.com/prasanth-surya/Cinesphere/api/internal/collections"
@@ -61,6 +62,7 @@ func main() {
 	notifier.Routes(mux)
 	social.New(pool, authSvc, cat).WithNotifier(notifier).Routes(mux)
 	suggest.New(pool, authSvc, cat, prof).Routes(mux)
+	assistant.New(pool, authSvc, cat, prof, client).Routes(mux)
 	homeSvc := home.New(pool, authSvc, cat, prof, client, cfg.Country)
 	homeSvc.Routes(mux)
 	if cfg.TMDBKey != "" {
