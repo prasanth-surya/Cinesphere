@@ -255,7 +255,9 @@ deletion, last-updated on time-sensitive data.
 ## 18. Visual identity
 
 A premium cinematic dark experience: deep charcoal and near-black
-backgrounds, muted violet accents, champagne or warm neutral highlights,
+backgrounds, one violet accent in a few shades (solid for actions and
+selection, a light tint for highlights and ratings, a dark tint for
+surfaces),
 strong poster and backdrop imagery, clean typography, spacious layouts,
 elegant cards and carousels, subtle motion, consistent icons, responsive
 desktop and mobile.
