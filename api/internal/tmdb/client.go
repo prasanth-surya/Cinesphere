@@ -227,6 +227,11 @@ func (c *Client) Discover(ctx context.Context, kind string, p DiscoverParams) (P
 		if p.MaxMin > 0 {
 			q.Set("with_runtime.lte", strconv.Itoa(p.MaxMin))
 		}
+		// TMDB stores an unknown runtime as 0, which would pass every
+		// "under N" filter; ask for a real one when a ceiling is set.
+		if (p.MaxMin > 0 || p.Runtime == "short") && p.MinMin == 0 {
+			q.Set("with_runtime.gte", "40")
+		}
 		if p.MinMin > 0 {
 			q.Set("with_runtime.gte", strconv.Itoa(p.MinMin))
 		}
