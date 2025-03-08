@@ -2023,10 +2023,8 @@ label.inline {
 }
 
 .calendar {
-  position: absolute;
-  top: calc(100% + 6px);
-  left: 0;
-  z-index: 20;
+  position: fixed;
+  z-index: 130;
   width: 272px;
   padding: 0.75rem;
   background: var(--bg-raised);

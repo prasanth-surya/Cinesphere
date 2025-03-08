@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 
 const pad = (n: number) => String(n).padStart(2, '0')
 export const isoDate = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
@@ -15,10 +16,34 @@ export function DatePicker({ value, onChange, max, label = 'Date' }: { value: st
   const chosen = parse(value)
   const [view, setView] = useState({ y: chosen.getFullYear(), m: chosen.getMonth() })
   const root = useRef<HTMLDivElement>(null)
+  const pop = useRef<HTMLDivElement>(null)
+  const [at, setAt] = useState({ top: 0, left: 0 })
+  // The calendar lives on the top layer, anchored to the button, so no
+  // dialog or scrolling box can trap it. It flips above when space runs out.
+  useLayoutEffect(() => {
+    if (!open) return
+    const place = () => {
+      const b = root.current?.getBoundingClientRect()
+      if (!b) return
+      const h = pop.current?.offsetHeight ?? 340
+      const w = pop.current?.offsetWidth ?? 272
+      const below = window.innerHeight - b.bottom - 8
+      const top = below >= h || b.top < h ? b.bottom + 6 : b.top - h - 6
+      const left = Math.max(8, Math.min(b.left, window.innerWidth - w - 8))
+      setAt({ top, left })
+    }
+    place()
+    window.addEventListener('resize', place)
+    window.addEventListener('scroll', place, true)
+    return () => {
+      window.removeEventListener('resize', place)
+      window.removeEventListener('scroll', place, true)
+    }
+  }, [open, view])
   useEffect(() => {
     if (!open) return
     const away = (e: MouseEvent) => {
-      if (!root.current?.contains(e.target as Node)) setOpen(false)
+      if (!root.current?.contains(e.target as Node) && !pop.current?.contains(e.target as Node)) setOpen(false)
     }
     const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
     document.addEventListener('mousedown', away)
@@ -51,8 +76,9 @@ export function DatePicker({ value, onChange, max, label = 'Date' }: { value: st
         </svg>
         {value === today ? 'Today' : shown}
       </button>
-      {open && (
-        <div className="calendar" role="dialog" aria-label="Pick a date">
+      {open &&
+        createPortal(
+        <div className="calendar" role="dialog" aria-label="Pick a date" ref={pop} style={{ top: at.top, left: at.left }}>
           <div className="calendar-head">
             <button type="button" className="cal-nav" aria-label="Previous month" onClick={() => move(-1)}>
               ‹
@@ -95,8 +121,9 @@ export function DatePicker({ value, onChange, max, label = 'Date' }: { value: st
               Today
             </button>
           </div>
-        </div>
-      )}
+        </div>,
+        document.body,
+        )}
     </div>
   )
 }
