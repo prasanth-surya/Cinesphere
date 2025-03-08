@@ -232,6 +232,15 @@ func (s *Service) Ask(ctx context.Context, userID int64, mode catalog.Mode, text
 	// When every filter together finds nothing, let go of the tightest
 	// ones in turn and say so, rather than answer with an empty list.
 	relaxed := ""
+	// First try lesser-known titles with every filter kept: smaller
+	// languages have few titles with a hundred votes.
+	if len(a.Picks) == 0 && p.MinVotes > 20 {
+		q := p
+		q.MinVotes = 20
+		if picks, _ = browse(q, languages); len(picks) > 0 {
+			finish(picks, false)
+		}
+	}
 	if len(a.Picks) == 0 && (p.Runtime != "" || p.MaxMin > 0 || p.MinMin > 0) {
 		q := p
 		q.Runtime, q.MaxMin, q.MinMin = "", 0, 0
