@@ -54,11 +54,23 @@ h2 {
   align-items: center;
   gap: 1.5rem;
   padding: 0.75rem 1.5rem;
-  border-bottom: 1px solid var(--line);
-  background: var(--bg-raised);
+  border-bottom: 1px solid #343447;
+  background: linear-gradient(to bottom, #20202c, #1a1a25);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
   position: sticky;
   top: 0;
   z-index: 10;
+}
+
+.topbar::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 1px;
+  background: linear-gradient(to right, transparent, var(--accent) 50%, transparent);
+  opacity: 0.6;
 }
 
 .brand {
@@ -109,7 +121,7 @@ button.topbar-search {
   align-items: center;
   gap: 0.5rem;
   padding: 0.45rem 0.6rem 0.45rem 0.8rem;
-  border: 1px solid var(--line);
+  border: 1px solid #343447;
   border-radius: 10px;
   background: var(--bg);
   color: var(--muted);
