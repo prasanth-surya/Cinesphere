@@ -6,6 +6,7 @@ import { SafeSwitch } from './components/SafeSwitch'
 import { AccountMenu } from './components/AccountMenu'
 import { OnboardingDialog } from './components/OnboardingDialog'
 import { SearchPalette } from './components/SearchPalette'
+import { Assistant } from './components/Assistant'
 
 export function App() {
   const { data: user, isPending } = useUser()
@@ -69,6 +70,7 @@ export function App() {
         <Outlet />
       </main>
       <OnboardingDialog />
+      <Assistant />
       {searching && <SearchPalette onClose={() => setSearching(false)} />}
     </div>
   )
