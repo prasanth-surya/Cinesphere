@@ -183,7 +183,7 @@ func (s *Service) Ask(ctx context.Context, userID int64, mode catalog.Mode, text
 	}
 
 	// A browse: moods and genres, languages, length, years.
-	p := tmdb.DiscoverParams{SortBy: "popularity.desc", MinVotes: 100, Runtime: it.Runtime, YearFrom: it.YearFrom, YearTo: it.YearTo}
+	p := tmdb.DiscoverParams{SortBy: "popularity.desc", MinVotes: 100, Runtime: it.Runtime, MaxMin: it.MaxMin, MinMin: it.MinMin, YearFrom: it.YearFrom, YearTo: it.YearTo}
 	kind := it.Kind
 	if kind == "" {
 		kind = "movie"
@@ -232,18 +232,21 @@ func (s *Service) Ask(ctx context.Context, userID int64, mode catalog.Mode, text
 	// When every filter together finds nothing, let go of the tightest
 	// ones in turn and say so, rather than answer with an empty list.
 	relaxed := ""
-	if len(a.Picks) == 0 && p.Runtime != "" {
+	if len(a.Picks) == 0 && (p.Runtime != "" || p.MaxMin > 0 || p.MinMin > 0) {
 		q := p
-		q.Runtime = ""
+		q.Runtime, q.MaxMin, q.MinMin = "", 0, 0
 		if picks, _ = browse(q, languages); len(picks) > 0 {
 			finish(picks, false)
-			relaxed = map[string]string{"short": "Nothing that short, so here they are at any length.", "long": "Nothing that long, so here they are at any length."}[p.Runtime]
-			it.Runtime = ""
+			relaxed = "Nothing that long, so here they are at any length."
+			if p.Runtime == "short" || p.MaxMin > 0 {
+				relaxed = "Nothing that short, so here they are at any length."
+			}
+			it.Runtime, it.MaxMin, it.MinMin = "", 0, 0
 		}
 	}
 	if len(a.Picks) == 0 && (p.YearFrom > 0 || p.YearTo > 0) {
 		q := p
-		q.Runtime, q.YearFrom, q.YearTo = "", 0, 0
+		q.Runtime, q.MaxMin, q.MinMin, q.YearFrom, q.YearTo = "", 0, 0, 0, 0
 		if picks, _ = browse(q, languages); len(picks) > 0 {
 			finish(picks, false)
 			relaxed = "Nothing from those years, so here they are from any year."
@@ -252,7 +255,7 @@ func (s *Service) Ask(ctx context.Context, userID int64, mode catalog.Mode, text
 	}
 	if len(a.Picks) == 0 && len(languages) > 0 {
 		q := p
-		q.Runtime, q.YearFrom, q.YearTo = "", 0, 0
+		q.Runtime, q.MaxMin, q.MinMin, q.YearFrom, q.YearTo = "", 0, 0, 0, 0
 		if picks, _ = browse(q, nil); len(picks) > 0 {
 			finish(picks, false)
 			relaxed = "Nothing in those languages, so here they are from anywhere."
@@ -298,10 +301,14 @@ func (s *Service) describe(it Intent, kind string, languages []string, genreName
 	parts = append(parts, names...)
 	parts = append(parts, kindWord(kind, false))
 	tail := ""
-	switch it.Runtime {
-	case "short":
+	switch {
+	case it.MaxMin > 0:
+		tail += " under " + spanWords(it.MaxMin)
+	case it.MinMin > 0:
+		tail += " over " + spanWords(it.MinMin)
+	case it.Runtime == "short":
 		tail += " under 100 minutes"
-	case "long":
+	case it.Runtime == "long":
 		tail += " over two and a half hours"
 	}
 	switch {
@@ -507,4 +514,19 @@ func contains(list []string, v string) bool {
 
 func itoa(n int) string {
 	return fmt.Sprintf("%d", n)
+}
+
+// spanWords says a length the way people do: "2 hours", "90 minutes", "2 and a half hours".
+func spanWords(min int) string {
+	switch {
+	case min%60 == 0:
+		h := min / 60
+		if h == 1 {
+			return "an hour"
+		}
+		return fmt.Sprintf("%d hours", h)
+	case min%30 == 0:
+		return fmt.Sprintf("%d and a half hours", min/60)
+	}
+	return fmt.Sprintf("%d minutes", min)
 }

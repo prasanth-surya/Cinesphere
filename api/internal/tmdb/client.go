@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/url"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -175,6 +176,8 @@ type DiscoverParams struct {
 	MaxVotes  int     // vote_count.lte; none when zero
 	MinRating float64 // vote_average.gte
 	Runtime   string  // short (under 100 min), medium (100-150), long (150+); movies only
+	MaxMin    int     // with_runtime.lte, when a question gives a number; movies only
+	MinMin    int     // with_runtime.gte
 	YearFrom  int
 	YearTo    int
 	Keywords  []int // any of these TMDB keyword ids
@@ -220,6 +223,12 @@ func (c *Client) Discover(ctx context.Context, kind string, p DiscoverParams) (P
 			q.Set("with_runtime.lte", "150")
 		case "long":
 			q.Set("with_runtime.gte", "151")
+		}
+		if p.MaxMin > 0 {
+			q.Set("with_runtime.lte", strconv.Itoa(p.MaxMin))
+		}
+		if p.MinMin > 0 {
+			q.Set("with_runtime.gte", strconv.Itoa(p.MinMin))
 		}
 	}
 	dateField := "primary_release_date"

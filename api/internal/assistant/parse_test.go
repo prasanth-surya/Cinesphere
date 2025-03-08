@@ -13,7 +13,10 @@ func TestParseReadsWhatPeopleAsk(t *testing.T) {
 		in   string
 		want Intent
 	}{
-		{"thrilling telugu movies under 2 hours", Intent{Kind: "movie", Moods: []string{"thrilling"}, Languages: []string{"te"}, Runtime: "short"}},
+		{"thrilling telugu movies under 2 hours", Intent{Kind: "movie", Moods: []string{"thrilling"}, Languages: []string{"te"}, MaxMin: 120}},
+		{"short comedies", Intent{Genres: []int{35}, Runtime: "short"}},
+		{"action films over 3 hours", Intent{Kind: "movie", Genres: []int{28}, MinMin: 180}},
+		{"something under 90 min", Intent{MaxMin: 90}},
 		{"a funny korean series", Intent{Kind: "tv", Moods: []string{"funny"}, Languages: []string{"ko"}}},
 		{"sci-fi films from the 90s", Intent{Kind: "movie", Genres: []int{878}, YearFrom: 1990, YearTo: 1999}},
 		{"something like Inception", Intent{Like: "inception"}},

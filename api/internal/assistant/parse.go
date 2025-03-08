@@ -17,6 +17,8 @@ type Intent struct {
 	Moods     []string `json:"moods,omitempty"`
 	Languages []string `json:"languages,omitempty"`
 	Runtime   string   `json:"runtime,omitempty"`
+	MaxMin    int      `json:"max_min,omitempty"` // "under 2 hours" -> 120
+	MinMin    int      `json:"min_min,omitempty"` // "over 3 hours" -> 180
 	YearFrom  int      `json:"year_from,omitempty"`
 	YearTo    int      `json:"year_to,omitempty"`
 	Hidden    bool     `json:"hidden,omitempty"`
@@ -57,8 +59,10 @@ var (
 	reLike     = regexp.MustCompile(`\b(?:like|similar to|same as|in the vein of)\s+(.+)$`)
 	reDecade   = regexp.MustCompile(`\b(?:(19|20)(\d)|(\d))0s\b`)
 	reYear     = regexp.MustCompile(`\b(from|in|since|after|before)\s+((?:19|20)\d\d)\b`)
-	reRuntime  = regexp.MustCompile(`\b(short|quick|under (?:2|two) hours?|under (?:100|90) min(?:ute)?s?|(?:90|100) min(?:ute)?s?)\b`)
-	reLong     = regexp.MustCompile(`\b(long|epic|three hours|3 hours)\b`)
+	reRuntime  = regexp.MustCompile(`\b(short|quick|brief)\b`)
+	reLong     = regexp.MustCompile(`\b(long|epic|lengthy)\b`)
+	reMaxMin   = regexp.MustCompile(`\b(?:under|below|less than|within|max|up to|not more than|shorter than)\s+(\d+(?:\.\d+)?|one|two|three)\s*(hours?|hrs?|h|minutes?|mins?|m)\b`)
+	reMinMin   = regexp.MustCompile(`\b(?:over|above|more than|at least|longer than)\s+(\d+(?:\.\d+)?|two|three|four)\s*(hours?|hrs?|h|minutes?|mins?|m)\b`)
 	reHidden   = regexp.MustCompile(`\b(hidden gems?|underrated|lesser[- ]known|obscure|under the radar|offbeat)\b`)
 	reLibrary  = regexp.MustCompile(`\b(watchlist|diary|recently watched|last watched|what did i watch|watched lately|history|my ratings|rated|top rated|best rated|favourites?|favorites?)\b`)
 	reSuggest  = regexp.MustCompile(`\b(what should i watch|what to watch|suggest|recommend|something to watch|tonight|pick (?:something|one) for me|surprise me)\b`)
@@ -168,11 +172,23 @@ func Parse(text string, genres map[string]int, languages map[string]string) Inte
 		it.YearFrom = time.Now().Year() - 1
 	}
 	cut(reNew)
+	if m := reMaxMin.FindStringSubmatch(s); m != nil {
+		it.MaxMin = minutes(m[1], m[2])
+		cut(reMaxMin)
+	}
+	if m := reMinMin.FindStringSubmatch(s); m != nil {
+		it.MinMin = minutes(m[1], m[2])
+		cut(reMinMin)
+	}
 	if reRuntime.MatchString(s) {
-		it.Runtime = "short"
+		if it.MaxMin == 0 {
+			it.Runtime = "short"
+		}
 		cut(reRuntime)
 	} else if reLong.MatchString(s) {
-		it.Runtime = "long"
+		if it.MinMin == 0 {
+			it.Runtime = "long"
+		}
 		cut(reLong)
 	}
 	if reHidden.MatchString(s) {
@@ -251,7 +267,7 @@ func Parse(text string, genres map[string]int, languages map[string]string) Inte
 	}
 
 	// Whatever is left is a title to search for, if nothing else was asked.
-	if it.Kind == "" && len(it.Genres) == 0 && len(it.Moods) == 0 && len(it.Languages) == 0 && it.Runtime == "" &&
+	if it.Kind == "" && len(it.Genres) == 0 && len(it.Moods) == 0 && len(it.Languages) == 0 && it.Runtime == "" && it.MaxMin == 0 && it.MinMin == 0 &&
 		it.YearFrom == 0 && it.YearTo == 0 && !it.Hidden && it.Like == "" && it.Person == "" && it.Library == "" && !it.Suggest {
 		var words []string
 		for _, w := range strings.Fields(s) {
@@ -291,7 +307,7 @@ func atoi(s string) int {
 }
 
 func (it Intent) empty() bool {
-	return it.Kind == "" && len(it.Genres) == 0 && len(it.Moods) == 0 && len(it.Languages) == 0 && it.Runtime == "" &&
+	return it.Kind == "" && len(it.Genres) == 0 && len(it.Moods) == 0 && len(it.Languages) == 0 && it.Runtime == "" && it.MaxMin == 0 && it.MinMin == 0 &&
 		it.YearFrom == 0 && it.YearTo == 0 && !it.Hidden && it.Like == "" && it.Person == "" && it.Library == "" && !it.Suggest && it.Query == ""
 }
 
@@ -318,8 +334,8 @@ func Merge(previous, next Intent) Intent {
 	if len(next.Languages) > 0 {
 		out.Languages = next.Languages
 	}
-	if next.Runtime != "" {
-		out.Runtime = next.Runtime
+	if next.Runtime != "" || next.MaxMin > 0 || next.MinMin > 0 {
+		out.Runtime, out.MaxMin, out.MinMin = next.Runtime, next.MaxMin, next.MinMin
 	}
 	if next.YearFrom != 0 || next.YearTo != 0 {
 		out.YearFrom, out.YearTo = next.YearFrom, next.YearTo
@@ -330,4 +346,29 @@ func Merge(previous, next Intent) Intent {
 	// A follow-up about a title or person keeps that thread.
 	out.Like, out.Person, out.Library, out.Query = previous.Like, previous.Person, "", ""
 	return out
+}
+
+// minutes turns "2 hours", "90 min" or "two hrs" into minutes.
+func minutes(n, unit string) int {
+	words := map[string]float64{"one": 1, "two": 2, "three": 3, "four": 4}
+	v, ok := words[n]
+	if !ok {
+		whole, frac := 0.0, 0.0
+		parts := strings.SplitN(n, ".", 2)
+		for _, c := range parts[0] {
+			whole = whole*10 + float64(c-'0')
+		}
+		if len(parts) == 2 {
+			scale := 0.1
+			for _, c := range parts[1] {
+				frac += float64(c-'0') * scale
+				scale /= 10
+			}
+		}
+		v = whole + frac
+	}
+	if strings.HasPrefix(unit, "h") {
+		return int(v*60 + 0.5)
+	}
+	return int(v + 0.5)
 }

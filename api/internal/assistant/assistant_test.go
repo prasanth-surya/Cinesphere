@@ -138,7 +138,7 @@ func TestAskTurnsWordsIntoACatalogueQuery(t *testing.T) {
 	srv, c, asked := setup(t)
 	a := ask(t, srv, c, "thrilling telugu movies under 2 hours")
 	q := last(asked, "/discover/movie")
-	if q == nil || !strings.Contains(q.Get("with_genres"), "53") || q.Get("with_original_language") != "te" || q.Get("with_runtime.lte") != "99" {
+	if q == nil || !strings.Contains(q.Get("with_genres"), "53") || q.Get("with_original_language") != "te" || q.Get("with_runtime.lte") != "120" {
 		t.Fatalf("discover query: %v", q)
 	}
 	if len(a.Picks) != 3 || !strings.Contains(a.Reply, "thrilling") || !strings.Contains(a.Reply, "Telugu") {
