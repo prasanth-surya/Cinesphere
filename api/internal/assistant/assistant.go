@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"sort"
 	"strings"
+	"sync"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -224,7 +225,23 @@ func (s *Service) Ask(ctx context.Context, userID int64, mode catalog.Mode, text
 		}
 		return deal(lists), nil
 	}
-	picks, err := browse(p, languages)
+	// TMDB's own runtime filter lets long films through, so lengths are
+	// checked here against each title's details and unknowns dropped.
+	lo, hi := it.MinMin, it.MaxMin
+	if it.Runtime == "short" && hi == 0 {
+		hi = 99
+	}
+	if it.Runtime == "long" && lo == 0 {
+		lo = 151
+	}
+	browseChecked := func(p tmdb.DiscoverParams, languages []string) ([]tmdb.Title, error) {
+		picks, err := browse(p, languages)
+		if err != nil || (lo == 0 && hi == 0) || kind != "movie" {
+			return picks, err
+		}
+		return s.withinRuntime(ctx, picks, lo, hi), nil
+	}
+	picks, err := browseChecked(p, languages)
 	if err != nil {
 		return a, err
 	}
@@ -237,7 +254,7 @@ func (s *Service) Ask(ctx context.Context, userID int64, mode catalog.Mode, text
 	if len(a.Picks) == 0 && p.MinVotes > 20 {
 		q := p
 		q.MinVotes = 20
-		if picks, _ = browse(q, languages); len(picks) > 0 {
+		if picks, _ = browseChecked(q, languages); len(picks) > 0 {
 			finish(picks, false)
 		}
 	}
@@ -538,4 +555,32 @@ func spanWords(min int) string {
 		return fmt.Sprintf("%d and a half hours", min/60)
 	}
 	return fmt.Sprintf("%d minutes", min)
+}
+
+// withinRuntime keeps the titles whose known length falls inside [lo, hi].
+func (s *Service) withinRuntime(ctx context.Context, titles []tmdb.Title, lo, hi int) []tmdb.Title {
+	runtimes := make([]int, len(titles))
+	var wg sync.WaitGroup
+	slots := make(chan struct{}, 6)
+	for i, t := range titles {
+		wg.Add(1)
+		go func(i int, t tmdb.Title) {
+			defer wg.Done()
+			slots <- struct{}{}
+			defer func() { <-slots }()
+			if e, err := s.catalog.Extras(ctx, t.Kind, t.ID); err == nil {
+				runtimes[i] = e.Runtime
+			}
+		}(i, t)
+	}
+	wg.Wait()
+	out := []tmdb.Title{}
+	for i, t := range titles {
+		r := runtimes[i]
+		if r == 0 || (lo > 0 && r < lo) || (hi > 0 && r > hi) {
+			continue
+		}
+		out = append(out, t)
+	}
+	return out
 }

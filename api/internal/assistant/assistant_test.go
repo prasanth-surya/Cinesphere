@@ -85,6 +85,12 @@ func setup(t *testing.T) (*httptest.Server, *http.Client, *[]url.Values) {
 			w.Write([]byte(`{"results":[{"id":31,"name":"Tom Hanks","known_for_department":"Acting","popularity":50}]}`))
 		case r.URL.Path == "/person/31":
 			w.Write([]byte(`{"id":31,"name":"Tom Hanks","known_for_department":"Acting","combined_credits":{"cast":[{"id":7201,"title":"Big","media_type":"movie","poster_path":"/p.jpg","genre_ids":[],"popularity":40,"vote_count":900}],"crew":[]}}`))
+		case r.URL.Path == "/movie/7001":
+			w.Write([]byte(`{"id":7001,"title":"D7001","runtime":95,"genres":[]}`))
+		case r.URL.Path == "/movie/7002":
+			w.Write([]byte(`{"id":7002,"title":"D7002","runtime":150,"genres":[]}`))
+		case r.URL.Path == "/movie/7003":
+			w.Write([]byte(`{"id":7003,"title":"D7003","runtime":0,"genres":[]}`))
 		case r.URL.Path == "/movie/7301":
 			w.Write([]byte(`{"id":7301,"title":"Saved","poster_path":"/p.jpg","genres":[]}`))
 		default:
@@ -141,7 +147,8 @@ func TestAskTurnsWordsIntoACatalogueQuery(t *testing.T) {
 	if q == nil || !strings.Contains(q.Get("with_genres"), "53") || q.Get("with_original_language") != "te" || q.Get("with_runtime.lte") != "120" {
 		t.Fatalf("discover query: %v", q)
 	}
-	if len(a.Picks) != 3 || !strings.Contains(a.Reply, "thrilling") || !strings.Contains(a.Reply, "Telugu") {
+	// Of the three, only one is really under two hours; one is 150 minutes and one unknown.
+	if len(a.Picks) != 1 || a.Picks[0].ID != 7001 || !strings.Contains(a.Reply, "thrilling") || !strings.Contains(a.Reply, "Telugu") {
 		t.Fatalf("answer: %+v", a)
 	}
 }
