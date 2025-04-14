@@ -11,6 +11,11 @@ export interface Intent {
   year_to?: number
   hidden?: boolean
   top?: boolean
+  themes?: string[]
+  chat?: string
+  about?: string
+  ask?: string
+  list?: string
   like?: string
   person?: string
   library?: string

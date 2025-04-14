@@ -28,6 +28,11 @@ type Intent struct {
 	Library   string   `json:"library,omitempty"` // watchlist, diary or ratings
 	Suggest   bool     `json:"suggest,omitempty"` // "what should I watch"
 	Query     string   `json:"query,omitempty"`   // leftover words, for search
+	Themes    []string `json:"themes,omitempty"`  // zombie, time travel, true story: TMDB keywords
+	Chat      string   `json:"chat,omitempty"`    // greet, thanks, help: no catalogue needed
+	About     string   `json:"about,omitempty"`   // a title the question is about
+	Ask       string   `json:"ask,omitempty"`     // about, rating, runtime, release, where, credits
+	List      string   `json:"list,omitempty"`    // trending, now_playing, upcoming
 }
 
 var moodWords = map[string]string{
@@ -39,6 +44,8 @@ var moodWords = map[string]string{
 	"romantic": "romantic", "love": "romantic", "date": "romantic",
 	"lighter": "light", "funnier": "funny", "scarier": "scary", "sadder": "emotional",
 	"thoughtful": "thoughtful", "deep": "thoughtful", "mind-bending": "thoughtful", "smart": "thoughtful", "slow": "thoughtful", "philosophical": "thoughtful",
+	"feel good": "light", "uplifting": "light", "wholesome": "light", "heartwarming": "light",
+	"mind bending": "thoughtful", "mindbending": "thoughtful", "mind blowing": "thoughtful", "mind-blowing": "thoughtful", "mindblowing": "thoughtful",
 }
 
 var genreAliases = map[string]string{
@@ -50,7 +57,7 @@ var genreAliases = map[string]string{
 }
 
 var languageAliases = map[string]string{
-	"bollywood": "hi", "tollywood": "te", "kollywood": "ta", "mollywood": "ml", "sandalwood": "kn",
+	"hollywood": "en", "bollywood": "hi", "tollywood": "te", "kollywood": "ta", "mollywood": "ml", "sandalwood": "kn",
 	"anime": "ja", "k-drama": "ko", "kdrama": "ko", "k-dramas": "ko", "kdramas": "ko",
 	"mandarin": "zh", "chinese": "zh", "cantonese": "cn",
 }
@@ -66,7 +73,15 @@ var (
 	reMinMin   = regexp.MustCompile(`\b(?:over|above|more than|at least|longer than)\s+(\d+(?:\.\d+)?|two|three|four)\s*(hours?|hrs?|h|minutes?|mins?|m)\b`)
 	reHidden   = regexp.MustCompile(`\b(hidden gems?|underrated|lesser[- ]known|obscure|under the radar|offbeat)\b`)
 	reLibrary  = regexp.MustCompile(`\b(watchlist|diary|recently watched|last watched|what did i watch|watched lately|history|my ratings|my (?:top|best|highest) rated|(?:i|i've|i have|have i|what have i) rated|rated by me|favourites?|favorites?)\b`)
-	reTop      = regexp.MustCompile(`\b(top rated|highest rated|high(?:ly)? rated|best rated|well rated|top(?: \d+)?|imdb|rotten tomatoes|critically acclaimed|acclaimed|best|greatest|of all time|all[- ]time|high(?:est)? ratings?|good ratings?)\b`)
+	reTop      = regexp.MustCompile(`\b(oscar[- ]winning|oscar winners?|oscars?|academy award[- ]winning|academy awards?|award[- ]winning|top rated|highest rated|high(?:ly)? rated|best rated|well rated|top(?: \d+)?|imdb|rotten tomatoes|critically acclaimed|acclaimed|best|greatest|of all time|all[- ]time|high(?:est)? ratings?|good ratings?)\b`)
+	reGreet    = regexp.MustCompile(`^(?:hi|hii+|hello|hey|heyy+|yo|hola|namaste|good (?:morning|afternoon|evening|night)|sup|what is up|whats up|how are you|how r u|how are you doing)(?: (?:there|cinesphere|bot|buddy|again|everyone|all))?$`)
+	reThanks   = regexp.MustCompile(`^(?:thanks|thank you|thank u|thx|ty|cool|nice|great|awesome|perfect|ok|okay|good|got it|bye|goodbye|see you|cheers|super|lovely)(?: (?:a lot|so much|cinesphere|bot|thanks|then|bye))?$`)
+	reHelp     = regexp.MustCompile(`^(?:help|help me|what can you do|what do you do|what are you|who are you|how does this work|how do you work|what can i ask|what is this|how to use this|what all can you do|what can you help with)(?: (?:here|cinesphere|bot|me))?$`)
+	reAbout    = regexp.MustCompile(`^(?:(tell me about|what is|whats|about|plot of|story of|summary of|synopsis of|explain|describe|details of|info on|info about)|(rating of|ratings? for|rating for|how good is|how is|how was|imdb rating of|score of|reviews? of|how well rated is)|(how long is|runtime of|length of|duration of|how many minutes is|how many episodes (?:does|in|are in|has)|how many seasons (?:does|in|are in|has))|(when (?:was|did|is|does|will)|release date of|release date for|release of)|(where can i (?:watch|stream|see|find)|where to (?:watch|stream)|where is|where do i (?:watch|stream)|where does|which ott has|on which ott is|is .+ streaming on)|(who (?:directed|made|acted in|stars in|starred in|is in|plays in|wrote)|director of|cast of|actors in|who is the director of|who is in)) (.+)$`)
+	reIsGood   = regexp.MustCompile(`^is (.+?) (?:good|any good|worth watching|worth it|worth a watch|nice|bad|a good (?:movie|film|watch|one|series)|well rated|rated well)$`)
+	reAboutLd  = regexp.MustCompile(`^(?:the )?(plot|story|storyline|summary|synopsis|rating|ratings|score|reviews?|cast|actors|director|directors|runtime|length|duration|release date|release|streaming|ott) (?:of|for|on) `)
+	reAboutTl  = regexp.MustCompile(` (?:released|release|come out|came out|coming out|coming|out|releasing|good|any good|worth watching|worth it|about|rated|streaming|available|online|have|run|last|take|in india|in theatres|in theaters|movie|film|series|show)$`)
+	reList     = regexp.MustCompile(`\b(trending|what is hot|whats hot|hot right now|popular|everyone is watching|most watched|in theatres|in theaters|in cinemas|in the cinema|in the theatre|now playing|now showing|running in theatres|running in cinemas|playing now|upcoming|coming soon|releasing soon|releasing next|not yet released|coming out soon|coming up)\b`)
 	reSuggest  = regexp.MustCompile(`\b(what should i watch|what to watch|suggest|recommend|something to watch|tonight|pick (?:something|one) for me|surprise me)\b`)
 	reOld      = regexp.MustCompile(`\b(old|older|classic|classics|vintage)\b`)
 	reNew      = regexp.MustCompile(`\b(new|recent|latest|newest)\b`)
@@ -87,6 +102,29 @@ var fillers = map[string]bool{
 	"which": true, "do": true, "have": true, "got": true, "watch": true, "that": true, "this": true, "it": true, "in": true, "with": true, "from": true,
 	"my": true, "today": true, "now": true, "evening": true, "night": true, "weekend": true, "us": true, "we": true,
 	"instead": true, "ones": true, "one": true, "same": true, "but": true, "more": true, "their": true, "them": true, "these": true, "those": true,
+	"web": true, "ott": true, "netflix": true, "prime": true, "amazon": true, "hotstar": true, "jiohotstar": true, "jio": true, "jiocinema": true, "disney": true, "zee5": true, "sonyliv": true,
+	"week": true, "right": true, "days": true, "currently": true,
+}
+
+// Themes people ask for by name; the value is the theme the catalogue
+// looks up as a TMDB keyword (see themeKeywords).
+var themeWords = map[string]string{
+	"zombie": "zombie", "zombies": "zombie", "space": "space", "outer space": "space", "time travel": "time travel", "time-travel": "time travel", "time loop": "time travel",
+	"heist": "heist", "heists": "heist", "true story": "true story", "true stories": "true story", "real story": "true story", "real events": "true story", "true events": "true story",
+	"based on a true story": "true story", "based on true story": "true story", "based on real events": "true story", "biopic": "biopic", "biopics": "biopic", "biography": "biopic", "biographical": "biopic",
+	"superhero": "superhero", "superheroes": "superhero", "super hero": "superhero", "marvel": "marvel", "mcu": "marvel", "dc": "dc", "dceu": "dc", "comic book": "comic book", "comics": "comic book",
+	"post apocalyptic": "post-apocalyptic", "post-apocalyptic": "post-apocalyptic", "apocalypse": "post-apocalyptic", "apocalyptic": "post-apocalyptic", "dystopian": "dystopia", "dystopia": "dystopia", "cyberpunk": "cyberpunk",
+	"serial killer": "serial killer", "serial killers": "serial killer", "slasher": "slasher", "slashers": "slasher", "haunted house": "haunted house", "haunted": "haunted house", "ghost": "ghost", "ghosts": "ghost",
+	"found footage": "found footage", "vampire": "vampire", "vampires": "vampire", "monster": "monster", "monsters": "monster", "shark": "shark", "sharks": "shark", "alien": "alien", "aliens": "alien",
+	"dinosaur": "dinosaur", "dinosaurs": "dinosaur", "robot": "robot", "robots": "robot", "ai": "artificial intelligence", "artificial intelligence": "artificial intelligence", "dragon": "dragon", "dragons": "dragon",
+	"magic": "magic", "wizard": "magic", "wizards": "magic", "revenge": "revenge", "courtroom": "courtroom", "court": "courtroom", "legal": "courtroom", "lawyer": "courtroom", "prison": "prison", "jail": "prison",
+	"hacker": "hacker", "hackers": "hacker", "hacking": "hacker", "spy": "spy", "spies": "spy", "espionage": "spy", "assassin": "assassin", "assassins": "assassin", "hitman": "assassin",
+	"gangster": "gangster", "gangsters": "gangster", "mafia": "mafia", "mob": "mafia", "con artist": "con artist", "scam": "con artist", "scammer": "con artist", "kidnapping": "kidnapping", "kidnap": "kidnapping",
+	"detective": "detective", "detectives": "detective", "whodunit": "whodunit", "whodunnit": "whodunit", "murder mystery": "whodunit", "noir": "noir", "psychological": "psychological thriller",
+	"survival": "survival", "martial arts": "martial arts", "kung fu": "martial arts", "samurai": "samurai", "pirate": "pirate", "pirates": "pirate", "medieval": "medieval", "mythology": "mythology", "mythological": "mythology",
+	"sports": "sports", "sport": "sports", "cricket": "cricket", "boxing": "boxing", "football": "football", "soccer": "football", "road trip": "road trip", "coming of age": "coming of age", "coming-of-age": "coming of age",
+	"high school": "high school", "school": "high school", "college": "college", "wedding": "wedding", "christmas": "christmas", "xmas": "christmas", "musical": "musical", "musicals": "musical",
+	"video game": "video game", "based on a book": "book", "based on a novel": "book", "based on books": "book", "book adaptation": "book", "remake": "remake", "remakes": "remake", "black and white": "black and white",
 }
 
 // Parse reads a question. genres maps lower-case genre names to ids and
@@ -99,6 +137,50 @@ func Parse(text string, genres map[string]int, languages map[string]string) Inte
 	s = " " + reSpace.ReplaceAllString(s, " ") + " "
 	cut := func(re *regexp.Regexp) {
 		s = reSpace.ReplaceAllString(re.ReplaceAllString(s, " "), " ")
+	}
+
+	// Small talk and questions about one title need no further reading.
+	switch bare := strings.TrimSpace(s); {
+	case reGreet.MatchString(bare):
+		it.Chat = "greet"
+		return it
+	case reThanks.MatchString(bare):
+		it.Chat = "thanks"
+		return it
+	case reHelp.MatchString(bare):
+		it.Chat = "help"
+		return it
+	}
+	plain := !reLibrary.MatchString(s) && !reList.MatchString(s) && !reSuggest.MatchString(s)
+	if m := reIsGood.FindStringSubmatch(strings.TrimSpace(s)); m != nil && plain {
+		if title, _ := aboutTitle(m[1]); title != "" {
+			it.About, it.Ask = title, "rating"
+			return it
+		}
+	}
+	if m := reAbout.FindStringSubmatch(strings.TrimSpace(s)); m != nil && plain {
+		if title, lead := aboutTitle(m[7]); title != "" {
+			for i, ask := range []string{"about", "rating", "runtime", "release", "where", "credits"} {
+				if m[i+1] != "" {
+					it.About, it.Ask = title, ask
+					if lead != "" {
+						it.Ask = lead
+					}
+					return it
+				}
+			}
+		}
+	}
+	if m := reList.FindStringSubmatch(s); m != nil {
+		switch {
+		case strings.Contains(m[1], "theat") || strings.Contains(m[1], "cinema") || strings.Contains(m[1], "playing") || strings.Contains(m[1], "showing"):
+			it.List = "now_playing"
+		case strings.Contains(m[1], "coming") || strings.Contains(m[1], "upcoming") || strings.Contains(m[1], "releasing") || strings.Contains(m[1], "not yet"):
+			it.List = "upcoming"
+		default:
+			it.List = "trending"
+		}
+		cut(reList)
 	}
 
 	if m := reLibrary.FindStringSubmatch(s); m != nil {
@@ -240,6 +322,9 @@ func Parse(text string, genres map[string]int, languages map[string]string) Inte
 	for word, mood := range moodWords {
 		tokens = append(tokens, token{word, "mood", mood})
 	}
+	for word, theme := range themeWords {
+		tokens = append(tokens, token{word, "theme", theme})
+	}
 	sort.Slice(tokens, func(i, j int) bool {
 		if len(tokens[i].text) != len(tokens[j].text) {
 			return len(tokens[i].text) > len(tokens[j].text)
@@ -268,13 +353,16 @@ func Parse(text string, genres map[string]int, languages map[string]string) Inte
 			it.Languages = appendOnce(it.Languages, tk.val)
 		case "mood":
 			it.Moods = appendOnce(it.Moods, tk.val)
+		case "theme":
+			it.Themes = appendOnce(it.Themes, tk.val)
 		}
 		s = strings.ReplaceAll(s, needle, " ")
 	}
 
-	// Whatever is left is a title to search for, if nothing else was asked.
-	if it.Kind == "" && len(it.Genres) == 0 && len(it.Moods) == 0 && len(it.Languages) == 0 && it.Runtime == "" && it.MaxMin == 0 && it.MinMin == 0 &&
-		it.YearFrom == 0 && it.YearTo == 0 && !it.Hidden && !it.Top && it.Like == "" && it.Person == "" && it.Library == "" && !it.Suggest {
+	// Whatever is left is a title, a name or a word to search for, if no
+	// filter other than the kind was asked.
+	if len(it.Genres) == 0 && len(it.Moods) == 0 && len(it.Languages) == 0 && len(it.Themes) == 0 && it.Runtime == "" && it.MaxMin == 0 && it.MinMin == 0 &&
+		it.YearFrom == 0 && it.YearTo == 0 && !it.Hidden && it.Like == "" && it.Person == "" && it.Library == "" && !it.Suggest && it.List == "" {
 		var words []string
 		for _, w := range strings.Fields(s) {
 			if !fillers[w] {
@@ -314,14 +402,65 @@ func atoi(s string) int {
 
 func (it Intent) empty() bool {
 	return it.Kind == "" && len(it.Genres) == 0 && len(it.Moods) == 0 && len(it.Languages) == 0 && it.Runtime == "" && it.MaxMin == 0 && it.MinMin == 0 &&
-		it.YearFrom == 0 && it.YearTo == 0 && !it.Hidden && !it.Top && it.Like == "" && it.Person == "" && it.Library == "" && !it.Suggest && it.Query == ""
+		it.YearFrom == 0 && it.YearTo == 0 && !it.Hidden && !it.Top && len(it.Themes) == 0 && it.Like == "" && it.Person == "" && it.Library == "" && !it.Suggest && it.Query == "" &&
+		it.Chat == "" && it.About == "" && it.List == ""
+}
+
+// pronouns stand for the title the conversation is already about.
+var pronouns = map[string]bool{"it": true, "that": true, "this": true, "this one": true, "that one": true, "the same": true, "the movie": true, "the film": true, "the series": true, "the show": true}
+
+// What a leading "the plot of", "the rating of" asks for.
+var leadAsks = map[string]string{
+	"plot": "about", "story": "about", "storyline": "about", "summary": "about", "synopsis": "about",
+	"rating": "rating", "ratings": "rating", "score": "rating", "review": "rating", "reviews": "rating",
+	"cast": "credits", "actors": "credits", "director": "credits", "directors": "credits",
+	"runtime": "runtime", "length": "runtime", "duration": "runtime",
+	"release date": "release", "release": "release", "streaming": "where", "ott": "where",
+}
+
+// aboutTitle tidies the title part of a question: words from the question
+// itself go, and vague asks ("what is a good movie") are not titles. The
+// second value is what a lead like "the plot of" asks for, if any.
+func aboutTitle(raw string) (string, string) {
+	t := strings.TrimSpace(raw)
+	lead := ""
+	if m := reAboutLd.FindStringSubmatch(t); m != nil {
+		lead = leadAsks[m[1]]
+		t = strings.TrimSpace(t[len(m[0]):])
+	}
+	for {
+		next := strings.TrimSpace(reAboutTl.ReplaceAllString(" "+t, ""))
+		if next == t || next == "" {
+			break
+		}
+		t = next
+	}
+	t = strings.TrimPrefix(t, "the movie ")
+	t = strings.TrimPrefix(t, "the film ")
+	t = strings.TrimPrefix(t, "the series ")
+	words := strings.Fields(t)
+	if len(words) == 0 {
+		return "", ""
+	}
+	switch words[0] {
+	case "a", "an", "some", "any", "good", "best", "there", "your", "my", "something":
+		return "", ""
+	}
+	return strings.Join(words, " "), lead
 }
 
 // Merge reads a follow-up in the light of the question before it: words
 // that change one thing ("movies instead", "something lighter") keep the
 // rest of the earlier ask. A new title, person or library question starts over.
 func Merge(previous, next Intent) Intent {
-	fresh := next.Like != "" || next.Person != "" || next.Library != "" || next.Query != "" || next.Suggest
+	// "Is it good", "where can I watch that": the title from before.
+	if pronouns[next.About] && previous.About != "" {
+		next.About = previous.About
+	}
+	if pronouns[next.Like] && previous.About != "" {
+		next.Like = previous.About
+	}
+	fresh := next.Like != "" || next.Person != "" || next.Library != "" || next.Query != "" || next.Suggest || next.Chat != "" || next.About != "" || next.List != ""
 	if fresh || previous.empty() {
 		return next
 	}
@@ -351,6 +490,9 @@ func Merge(previous, next Intent) Intent {
 	}
 	if next.Top {
 		out.Top = true
+	}
+	if len(next.Themes) > 0 {
+		out.Themes = next.Themes
 	}
 	// A follow-up about a title or person keeps that thread.
 	out.Like, out.Person, out.Library, out.Query = previous.Like, previous.Person, "", ""

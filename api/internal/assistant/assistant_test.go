@@ -68,21 +68,54 @@ func setup(t *testing.T) (*httptest.Server, *http.Client, *[]url.Values) {
 				w.Write([]byte(`{"page":1,"results":[]}`)) // nothing short in English, for the relax test
 				return
 			}
+			if r.URL.Query().Get("vote_count.gte") == "2000" || (r.URL.Query().Get("with_keywords") != "" && r.URL.Query().Get("with_original_language") != "") {
+				w.Write([]byte(`{"page":1,"results":[]}`)) // no themed titles in a given language, nothing with thousands of votes
+				return
+			}
 			w.Write([]byte(titles("D", 7001, 7002, 7003)))
 		case r.URL.Path == "/discover/tv":
 			w.Write([]byte(titles("T", 7501, 7502)))
 		case r.URL.Path == "/search/movie":
-			if strings.Contains(r.URL.Query().Get("query"), "inception") {
+			switch {
+			case strings.Contains(r.URL.Query().Get("query"), "inception"):
 				w.Write([]byte(titles("S", 27205)))
-			} else {
+			case strings.Contains(r.URL.Query().Get("query"), "batman"):
+				w.Write([]byte(titles("B", 268, 272)))
+			case strings.Contains(r.URL.Query().Get("query"), "prabhas"):
+				w.Write([]byte(`{"page":1,"results":[{"id":9001,"title":"Prabhas","poster_path":"/p.jpg","genre_ids":[],"popularity":2,"vote_count":3}]}`))
+			case strings.Contains(r.URL.Query().Get("query"), "dune"):
+				w.Write([]byte(`{"page":1,"results":[{"id":9102,"title":"Dune: Part Three","poster_path":"/p.jpg","genre_ids":[],"popularity":900,"vote_count":10,"release_date":"2026-12-18"},{"id":9101,"title":"Dune","poster_path":"/p.jpg","genre_ids":[],"popularity":300,"vote_count":12000,"release_date":"2021-09-15"}]}`))
+			default:
 				w.Write([]byte(`{"page":1,"results":[]}`))
 			}
+		case r.URL.Path == "/search/keyword":
+			if r.URL.Query().Get("query") == "zombie" {
+				w.Write([]byte(`{"results":[{"id":12377,"name":"zombie"},{"id":1,"name":"zombie cat"}]}`))
+			} else {
+				w.Write([]byte(`{"results":[]}`))
+			}
+		case r.URL.Path == "/trending/movie/week":
+			w.Write([]byte(titles("W", 7601, 7602)))
+		case r.URL.Path == "/movie/upcoming":
+			w.Write([]byte(titles("U", 7701)))
+		case r.URL.Path == "/movie/9101":
+			w.Write([]byte(`{"id":9101,"title":"Dune","runtime":155,"release_date":"2021-09-15","vote_average":7.8,"vote_count":12000,"genres":[]}`))
+		case r.URL.Path == "/movie/27205":
+			w.Write([]byte(`{"id":27205,"title":"Inception","runtime":148,"release_date":"2010-07-15","vote_average":8.4,"vote_count":37000,"overview":"A thief who steals secrets through dreams. He is offered a way home.","genres":[],
+				"credits":{"cast":[{"id":6193,"name":"Leonardo DiCaprio","character":"Cobb"}],"crew":[{"id":525,"name":"Christopher Nolan","job":"Director"}]},
+				"watch/providers":{"results":{"IN":{"link":"https://x","flatrate":[{"provider_name":"Netflix"}],"rent":[{"provider_name":"Apple TV"}]}}}}`))
 		case r.URL.Path == "/search/tv":
 			w.Write([]byte(`{"page":1,"results":[]}`))
 		case r.URL.Path == "/movie/27205/recommendations":
 			w.Write([]byte(titles("R", 7101, 7102)))
 		case r.URL.Path == "/search/person":
-			w.Write([]byte(`{"results":[{"id":31,"name":"Tom Hanks","known_for_department":"Acting","popularity":50}]}`))
+			if strings.Contains(r.URL.Query().Get("query"), "prabhas") {
+				w.Write([]byte(`{"results":[{"id":32,"name":"Prabhas","known_for_department":"Acting","popularity":30}]}`))
+			} else {
+				w.Write([]byte(`{"results":[{"id":31,"name":"Tom Hanks","known_for_department":"Acting","popularity":50}]}`))
+			}
+		case r.URL.Path == "/person/32":
+			w.Write([]byte(`{"id":32,"name":"Prabhas","known_for_department":"Acting","combined_credits":{"cast":[{"id":7801,"title":"Baahubali","media_type":"movie","poster_path":"/p.jpg","genre_ids":[],"popularity":40,"vote_count":900}],"crew":[]}}`))
 		case r.URL.Path == "/person/31":
 			w.Write([]byte(`{"id":31,"name":"Tom Hanks","known_for_department":"Acting","combined_credits":{"cast":[{"id":7201,"title":"Big","media_type":"movie","poster_path":"/p.jpg","genre_ids":[],"popularity":40,"vote_count":900}],"crew":[]}}`))
 		case r.URL.Path == "/movie/7001":
@@ -162,6 +195,101 @@ func TestAskTopRatedSortsByRating(t *testing.T) {
 	}
 	if len(a.Picks) == 0 || !strings.Contains(a.Reply, "highest rated") || a.Intent.Library != "" {
 		t.Fatalf("answer: %+v", a)
+	}
+}
+
+func TestAskAnswersSmallTalkWithoutSearching(t *testing.T) {
+	srv, c, asked := setup(t)
+	before := len(*asked)
+	a := ask(t, srv, c, "hi")
+	if len(*asked) != before || len(a.Picks) != 0 || !strings.Contains(a.Reply, "Cinesphere") || len(a.Chips) == 0 {
+		t.Fatalf("greeting: %+v (calls %d)", a, len(*asked)-before)
+	}
+	a = ask(t, srv, c, "what can you do")
+	if !strings.Contains(a.Reply, "mood") || len(a.Chips) == 0 {
+		t.Fatalf("help: %+v", a)
+	}
+}
+
+func TestAskThemesBecomeKeywordFilters(t *testing.T) {
+	srv, c, asked := setup(t)
+	a := ask(t, srv, c, "zombie movies")
+	q := last(asked, "/discover/movie")
+	if q == nil || q.Get("with_keywords") != "12377" {
+		t.Fatalf("discover query: %v", q)
+	}
+	if len(a.Picks) == 0 || !strings.Contains(a.Reply, "zombie") {
+		t.Fatalf("answer: %+v", a)
+	}
+}
+
+func TestAskLeftoverWordsSearchTitlesOrPeople(t *testing.T) {
+	srv, c, _ := setup(t)
+	a := ask(t, srv, c, "batman movies")
+	if len(a.Picks) != 2 || a.Picks[0].ID != 268 || !strings.Contains(a.Reply, "batman") {
+		t.Fatalf("title search: %+v", a)
+	}
+	a = ask(t, srv, c, "prabhas movies")
+	if len(a.Picks) != 1 || a.Picks[0].ID != 7801 || !strings.Contains(a.Reply, "Prabhas") {
+		t.Fatalf("person: %+v", a)
+	}
+}
+
+func TestAskAnswersQuestionsAboutATitle(t *testing.T) {
+	srv, c, _ := setup(t)
+	cases := map[string]string{
+		"how long is inception":         "2h 28m",
+		"where can i watch inception":   "Netflix",
+		"who directed inception":        "Christopher Nolan",
+		"when was inception released":   "2010",
+		"is inception good":             "8.4",
+		"tell me about inception":       "Christopher Nolan",
+		"when was nothingness released": "couldn't find",
+	}
+	for q, want := range cases {
+		a := ask(t, srv, c, q)
+		if !strings.Contains(a.Reply, want) {
+			t.Errorf("%q: reply %q, want %q", q, a.Reply, want)
+		}
+		if want != "couldn't find" && (len(a.Picks) != 1 || a.Picks[0].ID != 27205) {
+			t.Errorf("%q: picks %+v", q, a.Picks)
+		}
+	}
+}
+
+func TestAskLooksUpTheTitlePeopleMean(t *testing.T) {
+	srv, c, _ := setup(t)
+	// The sequel is more popular this week, but "Dune" is the one with a history of votes.
+	a := ask(t, srv, c, "how long is dune")
+	if len(a.Picks) != 1 || a.Picks[0].ID != 9101 || !strings.Contains(a.Reply, "2h 35m") {
+		t.Fatalf("dune: %+v", a)
+	}
+}
+
+func TestAskRelaxesStepByStep(t *testing.T) {
+	srv, c, asked := setup(t)
+	// Top rated wants thousands of votes, Telugu zombie films have none at
+	// any floor: letting go of the language must keep the lowered floor.
+	a := ask(t, srv, c, "best zombie telugu movies")
+	q := last(asked, "/discover/movie")
+	// Without the language there are plenty of votes again, so the floor goes back up.
+	if len(a.Picks) == 0 || q.Get("with_keywords") != "12377" || q.Get("with_original_language") != "" || q.Get("vote_count.gte") != "300" {
+		t.Fatalf("relaxed: %+v\n%v", a, q)
+	}
+	if !strings.Contains(a.Reply, "languages") {
+		t.Fatalf("reply: %s", a.Reply)
+	}
+}
+
+func TestAskTrendingAndUpcoming(t *testing.T) {
+	srv, c, _ := setup(t)
+	a := ask(t, srv, c, "whats trending")
+	if len(a.Picks) != 2 || a.Picks[0].ID != 7601 || !strings.Contains(a.Reply, "week") {
+		t.Fatalf("trending: %+v", a)
+	}
+	a = ask(t, srv, c, "upcoming movies")
+	if len(a.Picks) != 1 || a.Picks[0].ID != 7701 || !strings.Contains(a.Reply, "Coming") {
+		t.Fatalf("upcoming: %+v", a)
 	}
 }
 

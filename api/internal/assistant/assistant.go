@@ -7,6 +7,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -36,10 +37,12 @@ type Service struct {
 	catalog *catalog.Service
 	profile *profile.Service
 	tmdb    *tmdb.Client
+	kwMu    sync.Mutex
+	kw      map[string][]int // theme -> TMDB keyword ids
 }
 
 func New(db *pgxpool.Pool, a *auth.Service, c *catalog.Service, p *profile.Service, t *tmdb.Client) *Service {
-	return &Service{db: db, auth: a, catalog: c, profile: p, tmdb: t}
+	return &Service{db: db, auth: a, catalog: c, profile: p, tmdb: t, kw: map[string][]int{}}
 }
 
 func (s *Service) Routes(mux *http.ServeMux) {
@@ -130,7 +133,56 @@ func (s *Service) Ask(ctx context.Context, userID int64, mode catalog.Mode, text
 		a.Picks = out
 	}
 
+	kind := it.Kind
+	if kind == "" {
+		kind = "movie"
+		if len(prof.Kinds) == 1 && prof.Kinds[0] == "tv" {
+			kind = "tv"
+		}
+	}
+
 	switch {
+	case it.Chat != "":
+		a.Reply, a.Chips = chat(it.Chat)
+		return a, nil
+
+	case it.About != "":
+		t, ok := s.lookup(ctx, it.About, it.Kind)
+		if !ok {
+			a.Reply = fmt.Sprintf("I couldn't find “%s”. Check the spelling, or ask me for something like it.", it.About)
+			a.Chips = []string{"What's trending", "Hidden gems", "What should I watch tonight"}
+			return a, nil
+		}
+		finish([]tmdb.Title{t}, true)
+		if len(a.Picks) == 0 {
+			a.Reply = fmt.Sprintf("%s is hidden while safe mode is on.", t.Title)
+			a.Chips = []string{"What's trending", "Something funny tonight"}
+			return a, nil
+		}
+		e, _ := s.catalog.Extras(ctx, t.Kind, t.ID)
+		a.Reply = fact(t, e, it.Ask)
+		a.Chips = []string{}
+		for ask, chip := range map[string]string{"rating": "Is it good", "where": "Where can I watch it", "credits": "Who's in it", "runtime": "How long is it"} {
+			if ask != it.Ask && len(a.Chips) < 2 {
+				a.Chips = append(a.Chips, chip)
+			}
+		}
+		sort.Strings(a.Chips)
+		a.Chips = append(a.Chips, "Something like it")
+		return a, nil
+
+	case it.List != "" && len(it.Languages) == 0:
+		picks, reply := s.listTitles(ctx, it.List, kind)
+		finish(picks, false)
+		a.Reply = reply
+		if len(a.Picks) == 0 {
+			a.Reply = "I can't see that list right now. Try again in a moment."
+		}
+		it.Kind = kind
+		a.Intent = it
+		a.Chips = chipsFor(it, kind)
+		return a, nil
+
 	case it.Library != "":
 		if userID == 0 {
 			a.Reply = "Sign in and I can read your watchlist, diary and ratings."
@@ -177,26 +229,37 @@ func (s *Service) Ask(ctx context.Context, userID int64, mode catalog.Mode, text
 		return a, nil
 
 	case it.Query != "":
-		picks := s.search(ctx, it.Query)
+		picks, who := s.resolveQuery(ctx, it.Query, it.Kind)
+		if it.Top {
+			picks = bestRated(picks)
+		}
 		finish(picks, true)
 		if len(a.Picks) == 0 {
-			a.Reply = "I couldn't find that. Try a mood, a genre, a language, or a title you liked."
+			a.Reply = fmt.Sprintf("I couldn't find anything for “%s”. Try a mood, a genre, a language, or a title you liked.", it.Query)
 			a.Chips = []string{"Thrilling Telugu movies", "Something funny tonight", "Hidden gems", "What's on my watchlist"}
 			return a, nil
 		}
+		if who != "" {
+			a.Reply = fmt.Sprintf("%s with %s.", kindWord(it.Kind, true), who)
+			a.Chips = []string{"Their best rated", "Something recent", "Hidden gems"}
+			return a, nil
+		}
 		a.Reply = fmt.Sprintf("Here's what I found for “%s”.", it.Query)
+		if it.Top {
+			a.Reply = fmt.Sprintf("The best rated for “%s”.", it.Query)
+		}
 		a.Chips = []string{"Something like the first one", "Hidden gems", "What should I watch tonight"}
 		return a, nil
 	}
 
-	// A browse: moods and genres, languages, length, years.
+	// A browse: moods and genres, themes, languages, length, years.
 	p := tmdb.DiscoverParams{SortBy: "popularity.desc", MinVotes: 100, Runtime: it.Runtime, MaxMin: it.MaxMin, MinMin: it.MinMin, YearFrom: it.YearFrom, YearTo: it.YearTo}
-	kind := it.Kind
-	if kind == "" {
-		kind = "movie"
-		if len(prof.Kinds) == 1 && prof.Kinds[0] == "tv" {
-			kind = "tv"
-		}
+	if len(it.Themes) > 0 {
+		p.Keywords = s.keywords(ctx, it.Themes)
+	}
+	if it.List == "upcoming" || it.List == "now_playing" {
+		p.YearFrom, p.MinVotes = time.Now().Year(), 10
+		p.SortBy = "primary_release_date.desc"
 	}
 	p.Genres = append(p.Genres, it.Genres...)
 	for _, m := range it.Moods {
@@ -238,15 +301,15 @@ func (s *Service) Ask(ctx context.Context, userID int64, mode catalog.Mode, text
 	}
 	// TMDB's own runtime filter lets long films through, so lengths are
 	// checked here against each title's details and unknowns dropped.
-	lo, hi := it.MinMin, it.MaxMin
-	if it.Runtime == "short" && hi == 0 {
-		hi = 99
-	}
-	if it.Runtime == "long" && lo == 0 {
-		lo = 151
-	}
 	browseChecked := func(p tmdb.DiscoverParams, languages []string) ([]tmdb.Title, error) {
 		picks, err := browse(p, languages)
+		lo, hi := p.MinMin, p.MaxMin
+		if p.Runtime == "short" && hi == 0 {
+			hi = 99
+		}
+		if p.Runtime == "long" && lo == 0 {
+			lo = 151
+		}
 		if err != nil || (lo == 0 && hi == 0) || kind != "movie" {
 			return picks, err
 		}
@@ -259,53 +322,65 @@ func (s *Service) Ask(ctx context.Context, userID int64, mode catalog.Mode, text
 	finish(picks, false)
 	// When every filter together finds nothing, let go of the tightest
 	// ones in turn and say so, rather than answer with an empty list.
-	relaxed := ""
-	// First try lesser-known titles with every filter kept: smaller
-	// languages have few titles with a hundred votes.
-	floors := []int{20}
+	// Each step lets go of one more thing and keeps what the earlier
+	// steps let go of. Every step first asks at the usual vote floor,
+	// then at lower ones: smaller languages have few titles with a
+	// hundred votes, but a top list from a handful of votes is noise, so
+	// the floor goes back up once the language is let go of.
+	floors := []int{p.MinVotes, 20}
 	if it.Top {
-		floors = []int{300, 50} // a top list from a handful of votes is noise
+		floors = []int{p.MinVotes, 300, 50}
 	}
-	for _, floor := range floors {
-		if len(a.Picks) > 0 || p.MinVotes <= floor {
-			break
+	attempt := func(q tmdb.DiscoverParams, langs []string, skipFirst bool) bool {
+		for i, floor := range floors {
+			if (i == 0 && skipFirst) || floor > p.MinVotes {
+				continue
+			}
+			q.MinVotes = floor
+			if picks, _ = browseChecked(q, langs); len(picks) > 0 {
+				finish(picks, false)
+				if len(a.Picks) > 0 {
+					return true
+				}
+			}
 		}
-		q := p
-		q.MinVotes = floor
-		if picks, _ = browseChecked(q, languages); len(picks) > 0 {
-			finish(picks, false)
-		}
+		return false
 	}
-	if len(a.Picks) == 0 && (p.Runtime != "" || p.MaxMin > 0 || p.MinMin > 0) {
-		q := p
+	relaxed := ""
+	q := p
+	if len(a.Picks) == 0 {
+		attempt(q, languages, true)
+	}
+	if len(a.Picks) == 0 && (q.Runtime != "" || q.MaxMin > 0 || q.MinMin > 0) {
+		short := q.Runtime == "short" || q.MaxMin > 0
 		q.Runtime, q.MaxMin, q.MinMin = "", 0, 0
-		if picks, _ = browse(q, languages); len(picks) > 0 {
-			finish(picks, false)
+		if attempt(q, languages, false) {
 			relaxed = "Nothing that long, so here they are at any length."
-			if p.Runtime == "short" || p.MaxMin > 0 {
+			if short {
 				relaxed = "Nothing that short, so here they are at any length."
 			}
-			it.Runtime, it.MaxMin, it.MinMin = "", 0, 0
 		}
+		it.Runtime, it.MaxMin, it.MinMin = "", 0, 0
 	}
-	if len(a.Picks) == 0 && (p.YearFrom > 0 || p.YearTo > 0) {
-		q := p
-		q.Runtime, q.MaxMin, q.MinMin, q.YearFrom, q.YearTo = "", 0, 0, 0, 0
-		if picks, _ = browse(q, languages); len(picks) > 0 {
-			finish(picks, false)
+	if len(a.Picks) == 0 && (q.YearFrom > 0 || q.YearTo > 0) && it.List == "" {
+		q.YearFrom, q.YearTo = 0, 0
+		if attempt(q, languages, false) {
 			relaxed = "Nothing from those years, so here they are from any year."
-			it.Runtime, it.YearFrom, it.YearTo = "", 0, 0
 		}
+		it.YearFrom, it.YearTo = 0, 0
 	}
 	if len(a.Picks) == 0 && len(languages) > 0 {
-		q := p
-		q.Runtime, q.MaxMin, q.MinMin, q.YearFrom, q.YearTo = "", 0, 0, 0, 0
-		if picks, _ = browse(q, nil); len(picks) > 0 {
-			finish(picks, false)
+		if attempt(q, nil, false) {
 			relaxed = "Nothing in those languages, so here they are from anywhere."
-			it.Runtime, it.YearFrom, it.YearTo = "", 0, 0
-			languages = nil
 		}
+		languages = nil
+	}
+	if len(a.Picks) == 0 && len(q.Keywords) > 0 {
+		q.Keywords = nil
+		if attempt(q, nil, false) {
+			relaxed = "Nothing quite like that, so here's the nearest I could get."
+		}
+		it.Themes = nil
 	}
 	a.Reply = s.describe(it, kind, languages, genreName, langName, len(a.Picks))
 	if relaxed != "" {
@@ -323,6 +398,9 @@ func (s *Service) describe(it Intent, kind string, languages []string, genreName
 		return "Nothing matches all of that. Drop a filter or try another mood."
 	}
 	var adj []string
+	for _, t := range it.Themes {
+		adj = append(adj, themeWord(t))
+	}
 	adj = append(adj, it.Moods...)
 	if it.Hidden {
 		adj = append(adj, "under-the-radar")
@@ -340,8 +418,13 @@ func (s *Service) describe(it Intent, kind string, languages []string, genreName
 		}
 	}
 	parts := []string{"Here are some"}
-	if it.Top {
+	switch {
+	case it.Top:
 		parts = []string{"Here are the highest rated"}
+	case it.List == "trending":
+		parts = []string{"Here are the popular"}
+	case it.List != "":
+		parts = []string{"Here are the newest"}
 	}
 	parts = append(parts, adj...)
 	parts = append(parts, langs...)
@@ -523,6 +606,41 @@ func (s *Service) byPerson(ctx context.Context, name, kind string) (string, []tm
 		out = append(out, t)
 	}
 	return p.Name, out
+}
+
+// resolveQuery reads leftover words as a title, or as a person when the
+// name fits better than any title does.
+func (s *Service) resolveQuery(ctx context.Context, query, kind string) ([]tmdb.Title, string) {
+	titles := s.searchKind(ctx, query, kind)
+	// A title spelt exactly like the words wins unless a better-known
+	// person has that name: "batman" is films, "prabhas" is the actor.
+	exact := 0.0
+	for _, t := range titles {
+		if strings.EqualFold(t.Title, query) && t.Popularity > exact {
+			exact = t.Popularity
+		}
+	}
+	if hits, err := s.tmdb.SearchPeople(ctx, query); err == nil && len(hits) > 0 && hits[0].Popularity >= 0.5 && hits[0].Popularity > exact && nameFits(hits[0].Name, query) {
+		if name, picks := s.byPerson(ctx, query, kind); name != "" && len(picks) > 0 {
+			return picks, name
+		}
+	}
+	return titles, ""
+}
+
+// nameFits says whether a person's name is what was typed: the whole name,
+// or one of its words ("prabhas", "nolan").
+func nameFits(name, query string) bool {
+	name = strings.ToLower(name)
+	if name == query || strings.Contains(name, query) {
+		return true
+	}
+	for _, w := range strings.Fields(name) {
+		if w == query {
+			return true
+		}
+	}
+	return false
 }
 
 func (s *Service) search(ctx context.Context, query string) []tmdb.Title {

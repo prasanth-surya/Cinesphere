@@ -13,7 +13,7 @@ interface Turn {
   chips?: string[]
 }
 
-const openers = ['Thrilling Telugu movies', 'Something funny tonight', 'Like Inception', 'Hidden gems in Korean', "What's on my watchlist"]
+const openers = ['Thrilling Telugu movies', 'Something funny tonight', 'Like Inception', "What's trending", 'Where can I watch Dune', 'Hidden gems in Korean']
 
 // A small helper that answers "what should I watch" from the app's own
 // data. No model behind it: it reads moods, genres, languages and names
