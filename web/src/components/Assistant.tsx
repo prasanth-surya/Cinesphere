@@ -27,8 +27,13 @@ export function Assistant() {
   const ask = useAsk()
   const log = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLInputElement>(null)
+  // Every opening is a fresh chat: nothing from the last one is shown.
   useEffect(() => {
-    if (open) input.current?.focus()
+    if (!open) return
+    setTurns([])
+    setPrevious(undefined)
+    setText('')
+    input.current?.focus()
   }, [open])
   useEffect(() => {
     log.current?.scrollTo({ top: log.current.scrollHeight, behavior: 'smooth' })
