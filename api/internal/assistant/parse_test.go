@@ -29,6 +29,12 @@ func TestParseReadsWhatPeopleAsk(t *testing.T) {
 		{"old action movies", Intent{Kind: "movie", Genres: []int{28}, YearTo: 1999}},
 		{"the godfather", Intent{Query: "the godfather"}},
 		{"something scary with family", Intent{Moods: []string{"scary"}}},
+		{"imdb high rated movies", Intent{Kind: "movie", Top: true}},
+		{"top rated telugu movies", Intent{Kind: "movie", Languages: []string{"te"}, Top: true}},
+		{"best movies of all time", Intent{Kind: "movie", Top: true}},
+		{"highest rated thrillers", Intent{Genres: []int{53}, Top: true}},
+		{"my ratings", Intent{Library: "ratings"}},
+		{"what have i rated", Intent{Library: "ratings"}},
 	}
 	for _, c := range cases {
 		got := Parse(c.in, testGenres, testLangs)

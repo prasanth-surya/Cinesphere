@@ -153,6 +153,18 @@ func TestAskTurnsWordsIntoACatalogueQuery(t *testing.T) {
 	}
 }
 
+func TestAskTopRatedSortsByRating(t *testing.T) {
+	srv, c, asked := setup(t)
+	a := ask(t, srv, c, "imdb high rated movies")
+	q := last(asked, "/discover/movie")
+	if q == nil || q.Get("sort_by") != "vote_average.desc" || q.Get("vote_count.gte") == "" {
+		t.Fatalf("discover query: %v", q)
+	}
+	if len(a.Picks) == 0 || !strings.Contains(a.Reply, "highest rated") || a.Intent.Library != "" {
+		t.Fatalf("answer: %+v", a)
+	}
+}
+
 func TestAskFindsSimilarAndPeople(t *testing.T) {
 	srv, c, _ := setup(t)
 	a := ask(t, srv, c, "something like inception")

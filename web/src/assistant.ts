@@ -10,6 +10,7 @@ export interface Intent {
   year_from?: number
   year_to?: number
   hidden?: boolean
+  top?: boolean
   like?: string
   person?: string
   library?: string

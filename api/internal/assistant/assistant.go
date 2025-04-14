@@ -165,8 +165,14 @@ func (s *Service) Ask(ctx context.Context, userID int64, mode catalog.Mode, text
 			a.Chips = []string{"Movies with Vijay Sethupathi", "Films by Christopher Nolan"}
 			return a, nil
 		}
+		if it.Top {
+			picks = bestRated(picks)
+		}
 		finish(picks, false)
 		a.Reply = fmt.Sprintf("%s with %s.", kindWord(it.Kind, true), name)
+		if it.Top {
+			a.Reply = fmt.Sprintf("The best rated %s with %s.", strings.ToLower(kindWord(it.Kind, true)), name)
+		}
 		a.Chips = []string{"Their best rated", "Something recent", "Hidden gems"}
 		return a, nil
 
@@ -198,6 +204,11 @@ func (s *Service) Ask(ctx context.Context, userID int64, mode catalog.Mode, text
 	}
 	if len(p.Genres) == 0 && it.Suggest {
 		p.Genres = prof.Genres
+	}
+	if it.Top {
+		// A score means little until thousands have voted; smaller
+		// languages step down from there below.
+		p.MinVotes, p.SortBy = 2000, "vote_average.desc"
 	}
 	if it.Hidden {
 		p.MinVotes, p.MaxVotes, p.SortBy = 150, 3000, "vote_average.desc"
@@ -251,9 +262,16 @@ func (s *Service) Ask(ctx context.Context, userID int64, mode catalog.Mode, text
 	relaxed := ""
 	// First try lesser-known titles with every filter kept: smaller
 	// languages have few titles with a hundred votes.
-	if len(a.Picks) == 0 && p.MinVotes > 20 {
+	floors := []int{20}
+	if it.Top {
+		floors = []int{300, 50} // a top list from a handful of votes is noise
+	}
+	for _, floor := range floors {
+		if len(a.Picks) > 0 || p.MinVotes <= floor {
+			break
+		}
 		q := p
-		q.MinVotes = 20
+		q.MinVotes = floor
 		if picks, _ = browseChecked(q, languages); len(picks) > 0 {
 			finish(picks, false)
 		}
@@ -322,6 +340,9 @@ func (s *Service) describe(it Intent, kind string, languages []string, genreName
 		}
 	}
 	parts := []string{"Here are some"}
+	if it.Top {
+		parts = []string{"Here are the highest rated"}
+	}
 	parts = append(parts, adj...)
 	parts = append(parts, langs...)
 	parts = append(parts, names...)
@@ -365,6 +386,9 @@ func chipsFor(it Intent, kind string) []string {
 	}
 	if !it.Hidden {
 		chips = append(chips, "Hidden gems")
+	}
+	if !it.Top {
+		chips = append(chips, "Highest rated")
 	}
 	if it.Runtime == "" {
 		chips = append(chips, "Something short")
@@ -582,5 +606,18 @@ func (s *Service) withinRuntime(ctx context.Context, titles []tmdb.Title, lo, hi
 		}
 		out = append(out, t)
 	}
+	return out
+}
+
+// bestRated orders titles by their TMDB score, counting only those with
+// enough votes for the score to mean something.
+func bestRated(titles []tmdb.Title) []tmdb.Title {
+	out := make([]tmdb.Title, 0, len(titles))
+	for _, t := range titles {
+		if t.VoteCount >= 100 {
+			out = append(out, t)
+		}
+	}
+	sort.SliceStable(out, func(i, j int) bool { return out[i].VoteAverage > out[j].VoteAverage })
 	return out
 }

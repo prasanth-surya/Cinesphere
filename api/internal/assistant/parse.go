@@ -22,6 +22,7 @@ type Intent struct {
 	YearFrom  int      `json:"year_from,omitempty"`
 	YearTo    int      `json:"year_to,omitempty"`
 	Hidden    bool     `json:"hidden,omitempty"`
+	Top       bool     `json:"top,omitempty"`     // highest rated first
 	Like      string   `json:"like,omitempty"`    // a title to find more like
 	Person    string   `json:"person,omitempty"`  // an actor or director
 	Library   string   `json:"library,omitempty"` // watchlist, diary or ratings
@@ -64,7 +65,8 @@ var (
 	reMaxMin   = regexp.MustCompile(`\b(?:under|below|less than|within|max|up to|not more than|shorter than)\s+(\d+(?:\.\d+)?|one|two|three)\s*(hours?|hrs?|h|minutes?|mins?|m)\b`)
 	reMinMin   = regexp.MustCompile(`\b(?:over|above|more than|at least|longer than)\s+(\d+(?:\.\d+)?|two|three|four)\s*(hours?|hrs?|h|minutes?|mins?|m)\b`)
 	reHidden   = regexp.MustCompile(`\b(hidden gems?|underrated|lesser[- ]known|obscure|under the radar|offbeat)\b`)
-	reLibrary  = regexp.MustCompile(`\b(watchlist|diary|recently watched|last watched|what did i watch|watched lately|history|my ratings|rated|top rated|best rated|favourites?|favorites?)\b`)
+	reLibrary  = regexp.MustCompile(`\b(watchlist|diary|recently watched|last watched|what did i watch|watched lately|history|my ratings|my (?:top|best|highest) rated|(?:i|i've|i have|have i|what have i) rated|rated by me|favourites?|favorites?)\b`)
+	reTop      = regexp.MustCompile(`\b(top rated|highest rated|high(?:ly)? rated|best rated|well rated|top(?: \d+)?|imdb|rotten tomatoes|critically acclaimed|acclaimed|best|greatest|of all time|all[- ]time|high(?:est)? ratings?|good ratings?)\b`)
 	reSuggest  = regexp.MustCompile(`\b(what should i watch|what to watch|suggest|recommend|something to watch|tonight|pick (?:something|one) for me|surprise me)\b`)
 	reOld      = regexp.MustCompile(`\b(old|older|classic|classics|vintage)\b`)
 	reNew      = regexp.MustCompile(`\b(new|recent|latest|newest)\b`)
@@ -195,6 +197,10 @@ func Parse(text string, genres map[string]int, languages map[string]string) Inte
 		it.Hidden = true
 		cut(reHidden)
 	}
+	if reTop.MatchString(s) {
+		it.Top = true
+		cut(reTop)
+	}
 	if reTV.MatchString(s) {
 		it.Kind = "tv"
 		if strings.Contains(s, "drama") && !strings.Contains(s, "k-drama") && !strings.Contains(s, "kdrama") {
@@ -268,7 +274,7 @@ func Parse(text string, genres map[string]int, languages map[string]string) Inte
 
 	// Whatever is left is a title to search for, if nothing else was asked.
 	if it.Kind == "" && len(it.Genres) == 0 && len(it.Moods) == 0 && len(it.Languages) == 0 && it.Runtime == "" && it.MaxMin == 0 && it.MinMin == 0 &&
-		it.YearFrom == 0 && it.YearTo == 0 && !it.Hidden && it.Like == "" && it.Person == "" && it.Library == "" && !it.Suggest {
+		it.YearFrom == 0 && it.YearTo == 0 && !it.Hidden && !it.Top && it.Like == "" && it.Person == "" && it.Library == "" && !it.Suggest {
 		var words []string
 		for _, w := range strings.Fields(s) {
 			if !fillers[w] {
@@ -308,7 +314,7 @@ func atoi(s string) int {
 
 func (it Intent) empty() bool {
 	return it.Kind == "" && len(it.Genres) == 0 && len(it.Moods) == 0 && len(it.Languages) == 0 && it.Runtime == "" && it.MaxMin == 0 && it.MinMin == 0 &&
-		it.YearFrom == 0 && it.YearTo == 0 && !it.Hidden && it.Like == "" && it.Person == "" && it.Library == "" && !it.Suggest && it.Query == ""
+		it.YearFrom == 0 && it.YearTo == 0 && !it.Hidden && !it.Top && it.Like == "" && it.Person == "" && it.Library == "" && !it.Suggest && it.Query == ""
 }
 
 // Merge reads a follow-up in the light of the question before it: words
@@ -342,6 +348,9 @@ func Merge(previous, next Intent) Intent {
 	}
 	if next.Hidden {
 		out.Hidden = true
+	}
+	if next.Top {
+		out.Top = true
 	}
 	// A follow-up about a title or person keeps that thread.
 	out.Like, out.Person, out.Library, out.Query = previous.Like, previous.Person, "", ""
