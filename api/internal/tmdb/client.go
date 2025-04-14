@@ -49,9 +49,31 @@ func (c *Client) get(ctx context.Context, path string, q url.Values, out any) er
 		return err
 	}
 	req.Header.Set("Accept", "application/json")
+	// TMDB drops or throttles the odd request; a passing failure is tried
+	// again, a plain answer like 404 is final.
+	var err2 error
+	for attempt := 0; attempt < 3; attempt++ {
+		if attempt > 0 {
+			select {
+			case <-ctx.Done():
+				return ctx.Err()
+			case <-time.After(time.Duration(attempt) * 250 * time.Millisecond):
+			}
+		}
+		var again bool
+		again, err2 = c.once(req, out)
+		if !again {
+			return err2
+		}
+	}
+	return err2
+}
+
+// once makes one request; the first value says whether it is worth retrying.
+func (c *Client) once(req *http.Request, out any) (bool, error) {
 	res, err := c.http.Do(req)
 	if err != nil {
-		return err
+		return true, err
 	}
 	defer res.Body.Close()
 	if res.StatusCode != http.StatusOK {
@@ -59,9 +81,13 @@ func (c *Client) get(ctx context.Context, path string, q url.Values, out any) er
 			StatusMessage string `json:"status_message"`
 		}
 		json.NewDecoder(res.Body).Decode(&body)
-		return &Error{Status: res.StatusCode, Message: body.StatusMessage}
+		passing := res.StatusCode == http.StatusTooManyRequests || res.StatusCode >= 500
+		return passing, &Error{Status: res.StatusCode, Message: body.StatusMessage}
 	}
-	return json.NewDecoder(res.Body).Decode(out)
+	if err := json.NewDecoder(res.Body).Decode(out); err != nil {
+		return true, err // a cut-off body
+	}
+	return false, nil
 }
 
 type Genre struct {
@@ -746,7 +772,9 @@ func (c *Client) Person(ctx context.Context, id int) (PersonDetails, error) {
 }
 
 // KeywordIDs looks up TMDB's keyword ids for a few words; the ids are what
-// discover filters on.
+// discover filters on. TMDB holds the same keyword under several spellings
+// ("feel good", "feel-good", "feelgood"), each tagging different titles,
+// so every spelling is kept.
 func (c *Client) KeywordIDs(ctx context.Context, words ...string) ([]int, error) {
 	ids := []int{}
 	for _, w := range words {
@@ -761,12 +789,23 @@ func (c *Client) KeywordIDs(ctx context.Context, words ...string) ([]int, error)
 		if err := c.get(ctx, "/search/keyword", q, &raw); err != nil {
 			return nil, err
 		}
+		want := plainWord(w)
 		for _, r := range raw.Results {
-			if strings.EqualFold(r.Name, w) {
+			if plainWord(r.Name) == want {
 				ids = append(ids, r.ID)
-				break
 			}
 		}
 	}
 	return ids, nil
+}
+
+// plainWord is a keyword with only its letters and digits, lower-cased.
+func plainWord(s string) string {
+	var b strings.Builder
+	for _, r := range strings.ToLower(s) {
+		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') {
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
 }

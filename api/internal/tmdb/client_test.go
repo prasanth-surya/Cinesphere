@@ -160,3 +160,38 @@ func TestDiscoverFilters(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestGetRetriesPassingFailures(t *testing.T) {
+	calls := 0
+	c := fake(t, func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		if calls < 3 {
+			w.WriteHeader(http.StatusTooManyRequests)
+			return
+		}
+		w.Write([]byte(`{"id":3,"title":"Film","genres":[]}`))
+	})
+	got, err := c.Details(context.Background(), "movie", 3)
+	if err != nil || got.Title != "Film" || calls != 3 {
+		t.Fatalf("got %+v err %v after %d calls", got, err, calls)
+	}
+	calls = 0
+	c = fake(t, func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		w.WriteHeader(http.StatusNotFound)
+		w.Write([]byte(`{"status_message":"nope"}`))
+	})
+	if _, err := c.Details(context.Background(), "movie", 3); err == nil || calls != 1 {
+		t.Fatalf("a missing title is final: err %v after %d calls", err, calls)
+	}
+}
+
+func TestKeywordIDsCollectsEverySpelling(t *testing.T) {
+	c := fake(t, func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte(`{"results":[{"id":1,"name":"feel good"},{"id":2,"name":"feel good music"},{"id":3,"name":"feelgood"},{"id":4,"name":"feel-good"}]}`))
+	})
+	ids, err := c.KeywordIDs(context.Background(), "feel good")
+	if err != nil || len(ids) != 3 || ids[0] != 1 || ids[1] != 3 || ids[2] != 4 {
+		t.Fatalf("ids %v err %v", ids, err)
+	}
+}
