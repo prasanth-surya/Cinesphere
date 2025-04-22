@@ -15,7 +15,8 @@ import (
 	"github.com/prasanth-surya/Cinesphere/api/internal/httpx"
 )
 
-var Moods = []string{"light", "thrilling", "emotional", "thoughtful", "scary", "romantic", "funny"}
+// Moods, in the order shown; suggest.MoodList says what each one means.
+var Moods = []string{"light", "funny", "thrilling", "action", "scary", "dark", "mysterious", "emotional", "romantic", "thoughtful", "inspiring", "adventurous", "weird", "nostalgic"}
 var TimeOptions = []string{"30m", "1h", "2h", "binge"}
 
 // How someone likes a story told. These feed the recommendations once a

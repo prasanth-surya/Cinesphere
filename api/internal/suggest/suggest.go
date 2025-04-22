@@ -22,17 +22,78 @@ import (
 	"github.com/prasanth-surya/Cinesphere/api/internal/tmdb"
 )
 
-// TMDB genre ids that fit each mood. Movies and tv share most ids; where
-// tv differs (action/adventure, sci-fi/fantasy) the tv id is listed too.
+// A Mood is what a feeling means to the catalogue: TMDB genres (any of
+// them), keywords that narrow further when titles are tagged that way,
+// and an era when the feeling is about when a film is from.
+type Mood struct {
+	Key      string
+	Genres   []int
+	Keywords []string // TMDB keyword names, any of them
+	YearTo   int      // only titles from before this year, when set
+}
+
+// MoodList is every mood a person can pick, in the order shown. Movies
+// and tv share most genre ids; where tv differs (action/adventure,
+// sci-fi/fantasy) the tv id is listed too.
+var MoodList = []Mood{
+	{Key: "light", Genres: []int{35, 16, 10751, 10402}},
+	{Key: "funny", Genres: []int{35, 16}},
+	{Key: "thrilling", Genres: []int{53, 28, 80, 9648, 10759}},
+	{Key: "action", Genres: []int{28, 12, 10759}},
+	{Key: "scary", Genres: []int{27, 53, 9648}},
+	{Key: "dark", Genres: []int{80, 53, 18}, Keywords: []string{"neo-noir", "gangster", "serial killer", "revenge", "dystopia"}},
+	{Key: "mysterious", Genres: []int{9648, 80, 53}, Keywords: []string{"whodunit", "detective", "conspiracy", "missing person"}},
+	{Key: "emotional", Genres: []int{18, 10749}},
+	{Key: "romantic", Genres: []int{10749, 35}},
+	{Key: "thoughtful", Genres: []int{18, 36, 99, 878, 10765}},
+	{Key: "inspiring", Genres: []int{18, 36, 10751}, Keywords: []string{"based on true story", "underdog", "inspirational", "sports", "perseverance"}},
+	{Key: "adventurous", Genres: []int{12, 14, 10759, 10765}},
+	{Key: "weird", Genres: []int{35, 14, 878, 10765, 27}, Keywords: []string{"surreal", "surrealism", "dark comedy", "absurd", "satire", "cult film"}},
+	{Key: "nostalgic", Genres: []int{18, 35, 28, 10749, 12}, YearTo: 1999},
+}
+
 // MoodGenres is what each mood means in TMDB genres, any of them.
-var MoodGenres = map[string][]int{
-	"light":      {35, 16, 10751, 10402},
-	"thrilling":  {53, 28, 80, 9648, 10759},
-	"emotional":  {18, 10749},
-	"thoughtful": {18, 36, 99, 878, 10765},
-	"scary":      {27, 53, 9648},
-	"romantic":   {10749, 35},
-	"funny":      {35, 16},
+var MoodGenres = map[string][]int{}
+
+// Moods lists the moods a person can browse by, in the order shown. It
+// must match profile.Moods, which cannot import this package.
+var Moods = []string{}
+
+func init() {
+	for _, m := range MoodList {
+		MoodGenres[m.Key] = m.Genres
+		Moods = append(Moods, m.Key)
+	}
+}
+
+// MoodByKey finds a mood; the second value is false for an unknown one.
+func MoodByKey(key string) (Mood, bool) {
+	for _, m := range MoodList {
+		if m.Key == key {
+			return m, true
+		}
+	}
+	return Mood{}, false
+}
+
+// moodParams is the discover query for a mood, keywords included.
+func (s *Service) moodParams(ctx context.Context, m Mood, kind string) tmdb.DiscoverParams {
+	p := tmdb.DiscoverParams{Genres: pickGenres(m.Genres, kind), YearTo: m.YearTo}
+	if len(m.Keywords) > 0 {
+		p.Keywords = s.catalog.KeywordIDs(ctx, m.Keywords...)
+	}
+	return p
+}
+
+// browseMood asks with the mood's keywords first; when nothing is tagged
+// that way (smaller languages rarely are), the genres alone answer.
+func (s *Service) browseMood(ctx context.Context, kind string, p tmdb.DiscoverParams) (tmdb.Page, error) {
+	out, err := s.catalog.Browse(ctx, kind, p)
+	if err == nil && len(out.Results) == 0 && len(p.Keywords) > 0 {
+		p.Keywords = nil
+		out, err = s.catalog.Browse(ctx, kind, p)
+	}
+	return out, err
 }
 
 type Answers struct {
@@ -68,13 +129,10 @@ func New(db *pgxpool.Pool, a *auth.Service, c *catalog.Service, p *profile.Servi
 
 var ErrBadAnswers = errors.New("mood and time are required")
 
-// Moods lists the moods a person can browse by, in the order shown.
-var Moods = []string{"light", "thrilling", "emotional", "thoughtful", "scary", "romantic", "funny"}
-
 // ByMood is "explore by mood": the mood's genres, the profile's languages
 // when signed in, popular first, nothing already watched or turned down.
 func (s *Service) ByMood(ctx context.Context, userID int64, mood, kind string, page int) (tmdb.Page, error) {
-	genres, ok := MoodGenres[mood]
+	m, ok := MoodByKey(mood)
 	if !ok || !catalog.ValidKind(kind) {
 		return tmdb.Page{}, ErrBadAnswers
 	}
@@ -91,7 +149,9 @@ func (s *Service) ByMood(ctx context.Context, userID int64, mood, kind string, p
 	}
 	// Best first, with enough votes behind them that the top of the list
 	// is films people actually agree on, not this week's release.
-	out, err := s.catalog.Browse(ctx, kind, tmdb.DiscoverParams{Genres: pickGenres(genres, kind), Language: lang, SortBy: "vote_average.desc", Page: page, MinVotes: 500})
+	p := s.moodParams(ctx, m, kind)
+	p.Language, p.SortBy, p.Page, p.MinVotes = lang, "vote_average.desc", page, 500
+	out, err := s.browseMood(ctx, kind, p)
 	if err != nil {
 		return out, err
 	}
@@ -114,7 +174,8 @@ func scoredOf(ts []tmdb.Title) []scored {
 }
 
 func (s *Service) Suggest(ctx context.Context, userID int64, a Answers) (Suggestion, error) {
-	if _, ok := MoodGenres[a.Mood]; !ok || !containsString(profile.TimeOptions, a.Time) {
+	mood, ok := MoodByKey(a.Mood)
+	if !ok || !containsString(profile.TimeOptions, a.Time) {
 		return Suggestion{}, ErrBadAnswers
 	}
 	prof, err := s.profile.Get(ctx, userID)
@@ -145,12 +206,9 @@ func (s *Service) Suggest(ctx context.Context, userID int64, a Answers) (Suggest
 	candidates := []scored{}
 	for _, kind := range kinds {
 		for _, lang := range languages {
-			page, err := s.catalog.Browse(ctx, kind, tmdb.DiscoverParams{
-				Genres:   pickGenres(MoodGenres[a.Mood], kind),
-				Language: lang,
-				SortBy:   "popularity.desc",
-				Page:     1 + s.rand.Intn(3),
-			})
+			p := s.moodParams(ctx, mood, kind)
+			p.Language, p.SortBy, p.Page = lang, "popularity.desc", 1+s.rand.Intn(3)
+			page, err := s.browseMood(ctx, kind, p)
 			if err != nil {
 				return Suggestion{}, err
 			}

@@ -55,7 +55,7 @@ func TestProfileRoundTrip(t *testing.T) {
 	}
 
 	req, _ := http.NewRequest(http.MethodPut, srv.URL+"/api/profile", strings.NewReader(
-		`{"languages":["te","en","te"],"genres":[18,35],"kinds":["movie","book"],"moods":["funny","weird"],"time_per_day":"1h"}`))
+		`{"languages":["te","en","te"],"genres":[18,35],"kinds":["movie","book"],"moods":["funny","bouncy"],"time_per_day":"1h"}`))
 	req.Header.Set("Content-Type", "application/json")
 	res, err := c.Do(req)
 	if err != nil || res.StatusCode != 200 {

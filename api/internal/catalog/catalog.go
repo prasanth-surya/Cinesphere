@@ -29,6 +29,8 @@ type Service struct {
 	mu      sync.Mutex
 	extras  map[string]cachedExtras
 	streams streams
+	kwMu    sync.Mutex
+	kw      map[string][]int // TMDB keyword ids by word, for the process
 }
 
 type cachedExtras struct {
@@ -37,7 +39,30 @@ type cachedExtras struct {
 }
 
 func New(db *pgxpool.Pool, c *tmdb.Client) *Service {
-	return &Service{db: db, tmdb: c, country: "IN", extras: map[string]cachedExtras{}}
+	return &Service{db: db, tmdb: c, country: "IN", extras: map[string]cachedExtras{}, kw: map[string][]int{}}
+}
+
+// KeywordIDs turns words into TMDB keyword ids, every spelling of each,
+// looking a word up once per process. A word that cannot be looked up
+// right now is simply left out.
+func (s *Service) KeywordIDs(ctx context.Context, words ...string) []int {
+	out := []int{}
+	for _, w := range words {
+		s.kwMu.Lock()
+		ids, ok := s.kw[w]
+		s.kwMu.Unlock()
+		if !ok {
+			var err error
+			if ids, err = s.tmdb.KeywordIDs(ctx, w); err != nil {
+				continue
+			}
+			s.kwMu.Lock()
+			s.kw[w] = ids
+			s.kwMu.Unlock()
+		}
+		out = append(out, ids...)
+	}
+	return out
 }
 
 // WithCountry sets where "where to watch" and age ratings are read for.

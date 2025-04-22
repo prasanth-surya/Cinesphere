@@ -44,7 +44,14 @@ var moodWords = map[string]string{
 	"romantic": "romantic", "love": "romantic", "date": "romantic",
 	"lighter": "light", "funnier": "funny", "scarier": "scary", "sadder": "emotional",
 	"thoughtful": "thoughtful", "deep": "thoughtful", "mind-bending": "thoughtful", "smart": "thoughtful", "slow": "thoughtful", "philosophical": "thoughtful",
-	"feel good": "light", "uplifting": "light", "wholesome": "light", "heartwarming": "light",
+	"feel good": "light", "wholesome": "light", "heartwarming": "light",
+	"dark": "dark", "gritty": "dark", "grim": "dark", "bleak": "dark", "brutal": "dark", "violent": "dark", "disturbing": "dark",
+	"inspiring": "inspiring", "inspirational": "inspiring", "motivating": "inspiring", "motivational": "inspiring", "uplifting": "inspiring", "underdog": "inspiring",
+	"mysterious": "mysterious", "puzzling": "mysterious", "twisty": "mysterious",
+	"weird": "weird", "bizarre": "weird", "surreal": "weird", "quirky": "weird", "strange": "weird", "odd": "weird", "trippy": "weird", "wacky": "weird",
+	"action packed": "action", "action-packed": "action", "explosive": "action", "adrenaline": "action", "high octane": "action", "high-octane": "action",
+	"nostalgic": "nostalgic", "nostalgia": "nostalgic", "retro": "nostalgic", "old school": "nostalgic", "old-school": "nostalgic", "throwback": "nostalgic",
+	"adventurous": "adventurous", "journey": "adventurous", "quest": "adventurous", "exploration": "adventurous", "swashbuckling": "adventurous",
 	"mind bending": "thoughtful", "mindbending": "thoughtful", "mind blowing": "thoughtful", "mind-blowing": "thoughtful", "mindblowing": "thoughtful",
 }
 

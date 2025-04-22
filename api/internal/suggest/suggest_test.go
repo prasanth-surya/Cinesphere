@@ -36,9 +36,15 @@ func setup(t *testing.T) (*httptest.Server, *http.Client, *[]string) {
 	pool.Exec(ctx, `delete from users where email = 's@example.com'`)
 	asked := []string{}
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		asked = append(asked, r.URL.Path+"?"+r.URL.Query().Get("with_original_language"))
+		asked = append(asked, r.URL.Path+"?"+r.URL.Query().Get("with_original_language")+"&"+r.URL.Query().Get("with_keywords"))
 		switch r.URL.Path {
+		case "/search/keyword":
+			w.Write([]byte(`{"results":[{"id":901,"name":"` + r.URL.Query().Get("query") + `"}]}`))
 		case "/discover/movie":
+			if r.URL.Query().Get("with_keywords") != "" {
+				w.Write([]byte(`{"page":1,"total_pages":0,"total_results":0,"results":[]}`)) // nothing tagged that way
+				return
+			}
 			w.Write([]byte(`{"page":1,"total_pages":1,"total_results":3,"results":[
 			  {"id":1,"title":"Seen","original_language":"te","genre_ids":[35],"vote_average":8,"vote_count":500},
 			  {"id":2,"title":"Fit","original_language":"te","genre_ids":[35,18],"vote_average":7,"vote_count":500},
@@ -94,7 +100,7 @@ func TestSuggestUsesProfileAndSkipsWatched(t *testing.T) {
 		t.Fatal("no reason given")
 	}
 	for _, q := range *asked {
-		if strings.HasPrefix(q, "/discover/movie") && !strings.HasSuffix(q, "?te") {
+		if strings.HasPrefix(q, "/discover/movie") && !strings.HasPrefix(q, "/discover/movie?te&") {
 			t.Fatalf("asked without the profile language: %s", q)
 		}
 	}
@@ -139,5 +145,51 @@ func TestMoodBrowsingSkipsWhatWasWatched(t *testing.T) {
 	}
 	if res := do(t, &http.Client{}, "GET", srv.URL+"/api/mood/funny", ""); res.StatusCode != 200 {
 		t.Fatalf("signed out: %d", res.StatusCode)
+	}
+}
+
+// The mood list is one list, shared by the profile and the browse.
+func TestMoodsAreOneList(t *testing.T) {
+	if strings.Join(suggest.Moods, ",") != strings.Join(profile.Moods, ",") {
+		t.Fatalf("suggest %v\nprofile %v", suggest.Moods, profile.Moods)
+	}
+	if len(suggest.Moods) < 12 {
+		t.Fatalf("only %d moods", len(suggest.Moods))
+	}
+	for _, m := range suggest.Moods {
+		if len(suggest.MoodGenres[m]) == 0 {
+			t.Errorf("mood %q has no genres", m)
+		}
+	}
+}
+
+// A mood with keywords asks for them first; when nothing is tagged that
+// way, the genres alone answer rather than an empty page.
+func TestMoodKeywordsFallBackToGenres(t *testing.T) {
+	srv, c, asked := setup(t)
+	res := do(t, c, "GET", srv.URL+"/api/mood/inspiring?kind=movie", "")
+	if res.StatusCode != 200 {
+		t.Fatalf("status %d", res.StatusCode)
+	}
+	var page struct {
+		Results []struct{ ID int } `json:"results"`
+	}
+	json.NewDecoder(res.Body).Decode(&page)
+	res.Body.Close()
+	if len(page.Results) != 3 {
+		t.Fatalf("results %+v", page.Results)
+	}
+	withKeywords, without := false, false
+	for _, q := range *asked {
+		if strings.HasPrefix(q, "/discover/movie?") {
+			if strings.Contains(q, "&901") {
+				withKeywords = true
+			} else if withKeywords {
+				without = true
+			}
+		}
+	}
+	if !withKeywords || !without {
+		t.Fatalf("asked %v", *asked)
 	}
 }

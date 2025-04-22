@@ -84,10 +84,14 @@ func (s *Service) Art(ctx context.Context) (Art, error) {
 			}, id%3)
 		}
 	}
-	for i, mood := range profile.Moods {
+	for i, mood := range suggest.MoodList {
 		mood := mood
-		fetch("movie", art.Moods, mood, func() tmdb.DiscoverParams {
-			return tmdb.DiscoverParams{Genres: suggest.MoodGenres[mood], SortBy: "popularity.desc", MinVotes: 1000}
+		fetch("movie", art.Moods, mood.Key, func() tmdb.DiscoverParams {
+			p := tmdb.DiscoverParams{Genres: mood.Genres, YearTo: mood.YearTo, SortBy: "popularity.desc", MinVotes: 1000}
+			if len(mood.Keywords) > 0 {
+				p.Keywords = s.catalog.KeywordIDs(ctx, mood.Keywords...)
+			}
+			return p
 		}, i)
 	}
 	for i, style := range profile.Styles {

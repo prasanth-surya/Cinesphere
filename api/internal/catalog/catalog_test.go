@@ -180,3 +180,24 @@ func TestPeopleRoutesDoNotClashWithKinds(t *testing.T) {
 		t.Fatalf("title search still works: %d", code)
 	}
 }
+
+// Keyword ids are looked up once per word and kept for the process.
+func TestKeywordIDsAreLookedUpOnce(t *testing.T) {
+	var hits atomic.Int32
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits.Add(1)
+		if r.URL.Path != "/search/keyword" {
+			w.WriteHeader(404)
+			return
+		}
+		w.Write([]byte(`{"results":[{"id":11,"name":"` + r.URL.Query().Get("query") + `"},{"id":12,"name":"` + r.URL.Query().Get("query") + ` story"}]}`))
+	}))
+	t.Cleanup(upstream.Close)
+	c := catalog.New(nil, tmdb.New("k").WithBase(upstream.URL))
+	ctx := context.Background()
+	first := c.KeywordIDs(ctx, "heist", "underdog")
+	second := c.KeywordIDs(ctx, "underdog", "heist")
+	if len(first) != 2 || len(second) != 2 || hits.Load() != 2 {
+		t.Fatalf("first %v second %v hits %d", first, second, hits.Load())
+	}
+}

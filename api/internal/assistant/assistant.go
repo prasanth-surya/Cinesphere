@@ -262,8 +262,18 @@ func (s *Service) Ask(ctx context.Context, userID int64, mode catalog.Mode, text
 		p.SortBy = "primary_release_date.desc"
 	}
 	p.Genres = append(p.Genres, it.Genres...)
-	for _, m := range it.Moods {
-		p.Genres = append(p.Genres, suggest.MoodGenres[m]...)
+	for _, key := range it.Moods {
+		m, ok := suggest.MoodByKey(key)
+		if !ok {
+			continue
+		}
+		p.Genres = append(p.Genres, m.Genres...)
+		if len(m.Keywords) > 0 {
+			p.Keywords = append(p.Keywords, s.catalog.KeywordIDs(ctx, m.Keywords...)...)
+		}
+		if m.YearTo > 0 && p.YearTo == 0 && p.YearFrom == 0 {
+			p.YearTo = m.YearTo
+		}
 	}
 	if len(p.Genres) == 0 && it.Suggest {
 		p.Genres = prof.Genres
