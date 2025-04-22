@@ -8,15 +8,22 @@ import { label } from '../profile'
 import { usePageTitle } from '../title'
 import { FilmIcon, TvIcon } from '../components/Icons'
 
-const moods = ['light', 'thrilling', 'emotional', 'thoughtful', 'scary', 'romantic', 'funny']
+const moods = ['light', 'funny', 'thrilling', 'action', 'scary', 'dark', 'mysterious', 'emotional', 'romantic', 'thoughtful', 'inspiring', 'adventurous', 'weird', 'nostalgic']
 const blurb: Record<string, string> = {
   light: 'Easy to watch, nothing heavy.',
-  thrilling: 'Edge of the seat.',
-  emotional: 'Bring tissues.',
-  thoughtful: 'Something to chew on.',
-  scary: 'Lights off.',
-  romantic: 'Hearts first.',
   funny: 'Laughs, mostly.',
+  thrilling: 'Edge of the seat.',
+  action: 'Things blow up.',
+  scary: 'Lights off.',
+  dark: 'No happy endings promised.',
+  mysterious: 'Who did it?',
+  emotional: 'Bring tissues.',
+  romantic: 'Hearts first.',
+  thoughtful: 'Something to chew on.',
+  inspiring: 'Real grit, real people.',
+  adventurous: 'Go somewhere far.',
+  weird: 'Not like the others.',
+  nostalgic: 'The ones from before 2000.',
 }
 
 export function Mood() {
