@@ -72,3 +72,21 @@ func TestParseReadsWhatPeopleAsk(t *testing.T) {
 		}
 	}
 }
+
+// After "like Inception", a kind change stays on that thread; a new filter
+// is a new ask, since recommendations cannot be narrowed by language or mood.
+func TestMergeLeavesALikeThreadWhenFiltersChange(t *testing.T) {
+	like := Intent{Like: "inception"}
+	if got := Merge(like, Intent{Kind: "tv"}); got.Like != "inception" || got.Kind != "tv" {
+		t.Errorf("kind change: %+v", got)
+	}
+	if got := Merge(like, Intent{Kind: "movie", Languages: []string{"te"}}); got.Like != "" || len(got.Languages) != 1 {
+		t.Errorf("language: %+v", got)
+	}
+	if got := Merge(like, Intent{Moods: []string{"light"}}); got.Like != "" || len(got.Moods) != 1 {
+		t.Errorf("mood: %+v", got)
+	}
+	if got := Merge(Intent{Person: "tom hanks"}, Intent{YearFrom: 2020}); got.Person != "" || got.YearFrom != 2020 {
+		t.Errorf("person + year: %+v", got)
+	}
+}

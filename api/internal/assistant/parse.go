@@ -464,6 +464,16 @@ func Merge(previous, next Intent) Intent {
 	if fresh || previous.empty() {
 		return next
 	}
+	// A title or person thread can only change kind ("same but a series");
+	// a new language, mood or year is a browse of its own, since
+	// recommendations and credits cannot be narrowed that way.
+	if previous.Like != "" || previous.Person != "" {
+		only := next
+		only.Kind = ""
+		if !only.empty() {
+			return next
+		}
+	}
 	out := previous
 	out.Suggest = false
 	if next.Kind != "" {
