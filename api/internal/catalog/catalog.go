@@ -203,6 +203,9 @@ func (s *Service) Titles(ctx context.Context, kind string, ids []int) ([]tmdb.Ti
 }
 
 func (s *Service) remember(ctx context.Context, titles []tmdb.Title) {
+	if s.db == nil {
+		return
+	}
 	for _, t := range titles {
 		s.db.Exec(ctx,
 			`insert into titles (kind, tmdb_id, title, original_title, original_language, overview, poster_path, backdrop_path,

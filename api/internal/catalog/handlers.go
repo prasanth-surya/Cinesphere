@@ -17,6 +17,7 @@ func (s *Service) Routes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/people/search", s.handlePeopleSearch)
 	mux.HandleFunc("GET /api/people/{id}", s.handlePerson)
 	mux.HandleFunc("GET /api/catalog/{kind}", s.handleBrowse)
+	mux.HandleFunc("GET /api/lists/{kind}/{list}", s.handleList)
 	mux.HandleFunc("GET /api/catalog/{kind}/search", s.handleSearch)
 	mux.HandleFunc("GET /api/catalog/{kind}/{id}", s.handleTitle)
 	mux.HandleFunc("GET /api/catalog/{kind}/{id}/extras", s.handleExtras)
@@ -122,6 +123,32 @@ func (s *Service) handleBrowse(w http.ResponseWriter, r *http.Request) {
 	page, err := s.Paged(r.Context(), Level(r), "browse:"+kind+":"+listKey(r), p.Page, func(n int) (tmdb.Page, error) {
 		p.Page = n
 		return s.Browse(r.Context(), kind, p)
+	})
+	if err != nil {
+		upstream(w, err)
+		return
+	}
+	httpx.JSON(w, http.StatusOK, page)
+}
+
+// TMDB's ready lists, by kind: what the bar's menus open.
+var readyLists = map[string]map[string]bool{
+	"movie": {"popular": true, "now_playing": true, "upcoming": true, "top_rated": true},
+	"tv":    {"popular": true, "airing_today": true, "on_the_air": true, "top_rated": true},
+}
+
+func (s *Service) handleList(w http.ResponseWriter, r *http.Request) {
+	kind, list := r.PathValue("kind"), r.PathValue("list")
+	if !ValidKind(kind) || !readyLists[kind][list] {
+		httpx.Error(w, http.StatusNotFound, "unknown list")
+		return
+	}
+	page, err := s.Paged(r.Context(), Level(r), "list:"+kind+":"+list, atoi(r.URL.Query().Get("page")), func(n int) (tmdb.Page, error) {
+		p, err := s.tmdb.List(r.Context(), kind, list, s.country, n)
+		if err == nil {
+			s.remember(r.Context(), p.Results)
+		}
+		return p, err
 	})
 	if err != nil {
 		upstream(w, err)
