@@ -1,4 +1,4 @@
-import { Link, NavLink, Outlet } from 'react-router-dom'
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useEffect, useState } from 'react'
 import { useUser } from './auth'
 import { Logo } from './components/Logo'
@@ -26,6 +26,11 @@ export function App() {
     return () => document.removeEventListener('keydown', onKey)
   }, [])
 
+  // Movies and TV shows are one page told apart by its query, so the
+  // router's own active state cannot tell them apart.
+  const { pathname, search } = useLocation()
+  const browsing = pathname === '/discover'
+  const tv = browsing && new URLSearchParams(search).get('kind') === 'tv'
   return (
     <div className="shell">
       <header className="topbar">
@@ -34,13 +39,14 @@ export function App() {
           Cinesphere
         </Link>
         <nav className="nav">
-          <NavLink to="/" end>
-            Home
+          <NavLink to="/discover" className={() => (browsing && !tv ? 'active' : '')}>
+            Movies
           </NavLink>
-          <NavLink to="/discover">Discover</NavLink>
-          {user && <NavLink to="/suggest">Tonight</NavLink>}
+          <NavLink to="/discover?kind=tv" className={() => (tv ? 'active' : '')}>
+            TV shows
+          </NavLink>
           {user && <NavLink to="/watchlist">Watchlist</NavLink>}
-          {user && <NavLink to="/diary">Diary</NavLink>}
+          {user && <NavLink to="/suggest">Tonight</NavLink>}
         </nav>
         <button className="topbar-search" onClick={() => setSearching(true)} aria-label="Search" aria-haspopup="dialog">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
