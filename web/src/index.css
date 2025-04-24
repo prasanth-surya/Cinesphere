@@ -948,15 +948,15 @@ textarea:focus {
 }
 
 .person {
-  width: 110px;
+  width: 124px;
   display: flex;
   flex-direction: column;
   gap: 0.3rem;
 }
 
 .avatar {
-  width: 110px;
-  height: 110px;
+  width: 124px;
+  height: 124px;
   border-radius: 50%;
   overflow: hidden;
   background: var(--bg-raised);
@@ -971,14 +971,19 @@ textarea:focus {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  /* Headshots are portraits with the face in the upper part; a centred
+     crop takes the forehead and chin off. */
+  object-position: 50% 18%;
 }
 
 .person-name {
   font-weight: 600;
   font-size: 0.9rem;
-  white-space: nowrap;
+  line-height: 1.2;
   overflow: hidden;
-  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
 }
 
 .trailer {
