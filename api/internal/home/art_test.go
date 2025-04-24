@@ -15,14 +15,15 @@ func TestArtGivesEachTileABackdrop(t *testing.T) {
 	}
 	defer res.Body.Close()
 	var art struct {
-		Genres map[string]string `json:"genres"`
-		Moods  map[string]string `json:"moods"`
-		Styles map[string]string `json:"styles"`
+		Genres   map[string]string `json:"genres"`
+		Moods    map[string]string `json:"moods"`
+		Styles   map[string]string `json:"styles"`
+		Complete bool              `json:"complete"`
 	}
 	if err := json.NewDecoder(res.Body).Decode(&art); err != nil {
 		t.Fatal(err)
 	}
-	if art.Moods["funny"] == "" || art.Styles["twists"] == "" {
+	if art.Moods["funny"] == "" || art.Moods["nostalgic"] == "" || art.Styles["twists"] == "" || !art.Complete {
 		t.Fatalf("art: %+v", art)
 	}
 	for k, v := range art.Genres {

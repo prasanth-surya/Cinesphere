@@ -16,9 +16,10 @@ import (
 // Art is a backdrop for every tile a person can pick: genres, moods and
 // storytelling styles. Built once a day from the most popular titles.
 type Art struct {
-	Genres map[string]string `json:"genres"`
-	Moods  map[string]string `json:"moods"`
-	Styles map[string]string `json:"styles"`
+	Genres   map[string]string `json:"genres"`
+	Moods    map[string]string `json:"moods"`
+	Styles   map[string]string `json:"styles"`
+	Complete bool              `json:"complete"` // false while a burst left holes; the web asks again soon
 }
 
 func (s *Service) Art(ctx context.Context) (Art, error) {
@@ -105,7 +106,8 @@ func (s *Service) Art(ctx context.Context) (Art, error) {
 	// A full set is good for a day. A set with holes, which happens when
 	// TMDB refuses a burst, is tried again a few minutes later.
 	at := time.Now()
-	if len(art.Genres) < len(seen) || len(art.Moods) < len(profile.Moods) || len(art.Styles) < len(profile.Styles) {
+	art.Complete = len(art.Genres) >= len(seen) && len(art.Moods) >= len(profile.Moods) && len(art.Styles) >= len(profile.Styles)
+	if !art.Complete {
 		at = at.Add(-24*time.Hour + 3*time.Minute)
 	}
 	s.artMu.Lock()
