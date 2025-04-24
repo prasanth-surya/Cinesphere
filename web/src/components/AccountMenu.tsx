@@ -47,10 +47,8 @@ export function AccountMenu({ user }: { user: User }) {
             <span className="muted small">{user.email}</span>
           </div>
           {me.data?.username ? item(`/u/${me.data.username}`, 'My profile', icons.person) : item('/settings#public', 'Set up a public profile', icons.person)}
-          {item('/collections', 'Collections', icons.collections)}
-          {item('/taste', 'Taste profile', icons.taste)}
-          {item('/social', 'Social', icons.social)}
-          {item('/notifications', 'Notifications', icons.bell)}
+          {item('/diary', 'Diary', icons.diary)}
+          {/* Collections, taste profile, social and notifications are kept off the menu for now; the pages still work by URL. */}
           {item('/settings', 'Settings', icons.settings)}
           <button
             className="menu-item"
@@ -93,6 +91,7 @@ const svg = (d: string, extra?: ReactNode) => (
 )
 
 const icons = {
+  diary: svg('M6 3h11a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM8 3v18M11 8h4', undefined),
   person: svg('M4 20c0-4 3.6-6 8-6s8 2 8 6', <circle cx="12" cy="8" r="4" />),
   collections: svg('M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z'),
   taste: svg('M12 3l2.2 5.3L20 9l-4.4 3.9L17 19l-5-3-5 3 1.4-6.1L4 9l5.8-.7z'),
