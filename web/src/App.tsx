@@ -1,4 +1,5 @@
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
+import { NavMenu } from './components/NavMenu'
 import { useEffect, useState } from 'react'
 import { useUser } from './auth'
 import { Logo } from './components/Logo'
@@ -39,12 +40,28 @@ export function App() {
           Cinesphere
         </Link>
         <nav className="nav">
-          <NavLink to="/discover" className={() => (browsing && !tv ? 'active' : '')}>
-            Movies
-          </NavLink>
-          <NavLink to="/discover?kind=tv" className={() => (tv ? 'active' : '')}>
-            TV shows
-          </NavLink>
+          <NavMenu
+            label="Movies"
+            to="/discover"
+            active={browsing && !tv}
+            items={[
+              { label: 'Popular', to: '/discover?list=popular' },
+              { label: 'Now playing', to: '/discover?list=now_playing' },
+              { label: 'Upcoming', to: '/discover?list=upcoming' },
+              { label: 'Top rated', to: '/discover?list=top_rated' },
+            ]}
+          />
+          <NavMenu
+            label="TV shows"
+            to="/discover?kind=tv"
+            active={tv}
+            items={[
+              { label: 'Popular', to: '/discover?kind=tv&list=popular' },
+              { label: 'Airing today', to: '/discover?kind=tv&list=airing_today' },
+              { label: 'On TV', to: '/discover?kind=tv&list=on_the_air' },
+              { label: 'Top rated', to: '/discover?kind=tv&list=top_rated' },
+            ]}
+          />
           {user && <NavLink to="/watchlist">Watchlist</NavLink>}
           {user && <NavLink to="/suggest">Tonight</NavLink>}
         </nav>

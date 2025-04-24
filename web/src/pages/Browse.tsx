@@ -4,7 +4,7 @@ import { SkeletonGrid } from '../components/Skeleton'
 import { TitleCard } from '../components/TitleCard'
 import { usePageTitle } from '../title'
 import { FilmIcon, TvIcon } from '../components/Icons'
-import { orderLanguages, useBrowse, useGenres, useLanguages, type BrowseFilters } from '../catalog'
+import { listNames, orderLanguages, useBrowse, useGenres, useLanguages, useList, type BrowseFilters } from '../catalog'
 
 function readFilters(sp: URLSearchParams): BrowseFilters {
   const kind = sp.get('kind') === 'tv' ? 'tv' : 'movie'
@@ -34,15 +34,21 @@ const decades = Array.from({ length: 7 }, (_, i) => {
 export function Browse() {
   const [sp, setSp] = useSearchParams()
   const f = readFilters(sp)
+  // One of TMDB's ready lists (now playing, upcoming…) from the bar's
+  // menus; it stands in for the filters until one is changed.
+  const list = listNames[sp.get('list') ?? ''] ? sp.get('list')! : ''
   const genres = useGenres()
   const languages = useLanguages()
-  const page = useBrowse(f)
-  usePageTitle(f.q ? `“${f.q}”` : f.kind === 'tv' ? 'Series & TV' : 'Movies')
+  const browsed = useBrowse({ ...f, q: list ? '' : f.q })
+  const listed = useList(f.kind, list, f.page)
+  const page = list ? listed : browsed
+  usePageTitle(f.q ? `“${f.q}”` : list ? listNames[list] : f.kind === 'tv' ? 'Series & TV' : 'Movies')
 
   const update = (patch: Partial<BrowseFilters>) => {
     const next = { ...f, ...patch, page: patch.page ?? 1 }
     const out = new URLSearchParams()
     if (next.kind !== 'movie') out.set('kind', next.kind)
+    if (list && Object.keys(patch).every((k) => k === 'page')) out.set('list', list)
     if (next.q) out.set('q', next.q)
     if (next.genres.length) out.set('genres', next.genres.join(','))
     if (next.language) out.set('language', next.language)
@@ -110,7 +116,7 @@ export function Browse() {
       </div>
 
       <div className="browse-body">
-        {!f.q && (
+        {!f.q && !list && (
           <aside className={`filter-rail ${filtersOpen ? 'open' : ''}`} aria-label="Filters">
             <button className="btn btn-ghost small filters-toggle" onClick={() => setFiltersOpen(!filtersOpen)} aria-expanded={filtersOpen}>
               Filters{active > 0 ? ` (${active})` : ''}
@@ -190,6 +196,12 @@ export function Browse() {
           </aside>
         )}
         <div className="browse-results">
+      {list && (
+        <div className="list-head">
+          <h1>{listNames[list]}</h1>
+          <span className="muted">{f.kind === 'tv' ? 'Series' : 'Movies'}{list === 'now_playing' || list === 'upcoming' ? ' · India' : ''}</span>
+        </div>
+      )}
       {page.isError && <p className="error">Could not load titles. Try again in a moment.</p>}
       {page.data && page.data.results.length === 0 && (
         <div className="empty">

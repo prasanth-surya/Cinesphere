@@ -43,6 +43,25 @@ export interface BrowseFilters {
   q: string
 }
 
+// TMDB's ready lists: what the bar's menus open.
+export const listNames: Record<string, string> = {
+  popular: 'Popular',
+  now_playing: 'Now playing',
+  upcoming: 'Upcoming',
+  top_rated: 'Top rated',
+  airing_today: 'Airing today',
+  on_the_air: 'On TV',
+}
+
+export function useList(kind: 'movie' | 'tv', list: string, page: number) {
+  return useQuery({
+    queryKey: ['list', kind, list, page],
+    queryFn: () => api.get<Page>(`/api/lists/${kind}/${list}${page > 1 ? `?page=${page}` : ''}`),
+    enabled: list !== '',
+    placeholderData: (prev) => prev,
+  })
+}
+
 export function useBrowse(f: BrowseFilters) {
   const params = new URLSearchParams()
   if (f.q) {
