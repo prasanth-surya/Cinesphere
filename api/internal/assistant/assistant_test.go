@@ -82,9 +82,9 @@ func setup(t *testing.T) (*httptest.Server, *http.Client, *[]url.Values) {
 			case strings.Contains(r.URL.Query().Get("query"), "batman"):
 				w.Write([]byte(titles("B", 268, 272)))
 			case strings.Contains(r.URL.Query().Get("query"), "prabhas"):
-				w.Write([]byte(`{"page":1,"results":[{"id":9001,"title":"Prabhas","poster_path":"/p.jpg","genre_ids":[],"popularity":2,"vote_count":3}]}`))
+				w.Write([]byte(`{"page":1,"results":[{"id":9901,"title":"Prabhas","poster_path":"/p.jpg","genre_ids":[],"popularity":2,"vote_count":3}]}`))
 			case strings.Contains(r.URL.Query().Get("query"), "dune"):
-				w.Write([]byte(`{"page":1,"results":[{"id":9102,"title":"Dune: Part Three","poster_path":"/p.jpg","genre_ids":[],"popularity":900,"vote_count":10,"release_date":"2026-12-18"},{"id":9101,"title":"Dune","poster_path":"/p.jpg","genre_ids":[],"popularity":300,"vote_count":12000,"release_date":"2021-09-15"}]}`))
+				w.Write([]byte(`{"page":1,"results":[{"id":9902,"title":"Dune: Part Three","poster_path":"/p.jpg","genre_ids":[],"popularity":900,"vote_count":10,"release_date":"2026-12-18"},{"id":9903,"title":"Dune","poster_path":"/p.jpg","genre_ids":[],"popularity":300,"vote_count":12000,"release_date":"2021-09-15"}]}`))
 			default:
 				w.Write([]byte(`{"page":1,"results":[]}`))
 			}
@@ -98,8 +98,8 @@ func setup(t *testing.T) (*httptest.Server, *http.Client, *[]url.Values) {
 			w.Write([]byte(titles("W", 7601, 7602)))
 		case r.URL.Path == "/movie/upcoming":
 			w.Write([]byte(titles("U", 7701)))
-		case r.URL.Path == "/movie/9101":
-			w.Write([]byte(`{"id":9101,"title":"Dune","runtime":155,"release_date":"2021-09-15","vote_average":7.8,"vote_count":12000,"genres":[]}`))
+		case r.URL.Path == "/movie/9903":
+			w.Write([]byte(`{"id":9903,"title":"Dune","runtime":155,"release_date":"2021-09-15","vote_average":7.8,"vote_count":12000,"genres":[]}`))
 		case r.URL.Path == "/movie/27205":
 			w.Write([]byte(`{"id":27205,"title":"Inception","runtime":148,"release_date":"2010-07-15","vote_average":8.4,"vote_count":37000,"overview":"A thief who steals secrets through dreams. He is offered a way home.","genres":[],
 				"credits":{"cast":[{"id":6193,"name":"Leonardo DiCaprio","character":"Cobb"}],"crew":[{"id":525,"name":"Christopher Nolan","job":"Director"}]},
@@ -261,7 +261,7 @@ func TestAskLooksUpTheTitlePeopleMean(t *testing.T) {
 	srv, c, _ := setup(t)
 	// The sequel is more popular this week, but "Dune" is the one with a history of votes.
 	a := ask(t, srv, c, "how long is dune")
-	if len(a.Picks) != 1 || a.Picks[0].ID != 9101 || !strings.Contains(a.Reply, "2h 35m") {
+	if len(a.Picks) != 1 || a.Picks[0].ID != 9903 || !strings.Contains(a.Reply, "2h 35m") {
 		t.Fatalf("dune: %+v", a)
 	}
 }
