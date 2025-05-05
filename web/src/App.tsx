@@ -40,6 +40,9 @@ export function App() {
           Cinesphere
         </Link>
         <nav className="nav">
+          <NavLink to="/" end>
+            Home
+          </NavLink>
           <NavMenu
             label="Movies"
             to="/discover"
