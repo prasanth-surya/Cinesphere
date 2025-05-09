@@ -33,6 +33,7 @@ func (s *Service) Art(ctx context.Context) (Art, error) {
 
 	art := Art{Genres: map[string]string{}, Moods: map[string]string{}, Styles: map[string]string{}}
 	var mu sync.Mutex
+	used := map[string]bool{} // no two tiles get the same frame
 	var wg sync.WaitGroup
 	slots := make(chan struct{}, 4)
 	fetch := func(kind string, into map[string]string, key string, params func() tmdb.DiscoverParams, pick int) {
@@ -66,7 +67,15 @@ func (s *Service) Art(ctx context.Context) (Art, error) {
 				return
 			}
 			mu.Lock()
-			into[key] = withArt[pick%len(withArt)]
+			chosen := withArt[pick%len(withArt)]
+			for i := range withArt {
+				if c := withArt[(pick+i)%len(withArt)]; !used[c] {
+					chosen = c
+					break
+				}
+			}
+			used[chosen] = true
+			into[key] = chosen
 			mu.Unlock()
 		}()
 	}
@@ -88,7 +97,10 @@ func (s *Service) Art(ctx context.Context) (Art, error) {
 	for i, mood := range suggest.MoodList {
 		mood := mood
 		fetch("movie", art.Moods, mood.Key, func() tmdb.DiscoverParams {
-			p := tmdb.DiscoverParams{Genres: mood.Genres, YearTo: mood.YearTo, SortBy: "popularity.desc", MinVotes: 1000}
+			// The picture comes from the mood's defining genre (romance for
+			// romantic, not the comedies it also allows) and from a title
+			// many people know, not whatever is popular this week.
+			p := tmdb.DiscoverParams{Genres: mood.Genres[:1], YearTo: mood.YearTo, SortBy: "vote_count.desc", MinVotes: 1000}
 			if len(mood.Keywords) > 0 {
 				p.Keywords = s.catalog.KeywordIDs(ctx, mood.Keywords...)
 			}
