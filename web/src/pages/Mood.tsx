@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { api, poster, type Page } from '../api'
 import { useArt } from '../art'
 import { TitleCard } from '../components/TitleCard'
@@ -33,6 +33,13 @@ export function Mood() {
   const kind = sp.get('kind') === 'tv' ? 'tv' : 'movie'
   const page = Number(sp.get('page') ?? 1)
   const art = useArt()
+  // With no mood picked, the space below the tiles shows what is popular
+  // this week rather than sitting empty.
+  const popular = useQuery({
+    queryKey: ['list', kind, 'popular', 1],
+    queryFn: () => api.get<Page>(`/api/lists/${kind}/popular`),
+    enabled: mood === '',
+  })
   const results = useQuery({
     queryKey: ['mood', mood, kind, page],
     queryFn: () => api.get<Page>(`/api/mood/${mood}?kind=${kind}&page=${page}`),
@@ -56,6 +63,41 @@ export function Mood() {
           </button>
         ))}
       </div>
+      {!mood && (
+        <section className="mood-idle" aria-label="No mood picked yet">
+          <div className="mood-idle-card">
+            <div className="mood-idle-text">
+              <h2>Not sure what you feel like?</h2>
+              <p className="muted">Pick a mood above and the best-rated titles for it line up here. Or let us pick.</p>
+              <div className="shelf-row">
+                <button className="btn" onClick={() => set({ mood: moods[Math.floor(Math.random() * moods.length)] })}>
+                  Surprise me
+                </button>
+                <Link className="btn btn-ghost" to="/suggest">
+                  Answer three questions
+                </Link>
+              </div>
+            </div>
+            <div className="poster-fan" aria-hidden="true">
+              {(popular.data?.results ?? [])
+                .filter((t) => t.poster_path)
+                .slice(0, 3)
+                .map((t) => (
+                  <img key={t.id} src={poster(t.poster_path, 'w185')} alt="" />
+                ))}
+            </div>
+          </div>
+          <h2 className="mood-idle-title">Meanwhile, what everyone's watching</h2>
+          {popular.isPending && <SkeletonGrid />}
+          {popular.data && (
+            <div className="grid">
+              {popular.data.results.slice(0, 14).map((t) => (
+                <TitleCard key={`${t.kind}-${t.id}`} title={t} />
+              ))}
+            </div>
+          )}
+        </section>
+      )}
       {mood && (
         <>
           <div className="browse-head">

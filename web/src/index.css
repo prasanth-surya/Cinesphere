@@ -135,6 +135,88 @@ h2 {
   }
 }
 
+/* The mood page before a mood is picked. */
+.mood-idle {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  margin-top: 1.5rem;
+}
+
+.mood-idle-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+  padding: 1.5rem 1.75rem;
+  border-radius: var(--radius);
+  background: linear-gradient(135deg, var(--accent-soft), var(--bg-raised) 60%);
+  border: 1px solid var(--line);
+  overflow: hidden;
+}
+
+.mood-idle-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.6rem;
+}
+
+/* Three posters fanned out like cards in a hand. */
+.poster-fan {
+  position: relative;
+  flex-shrink: 0;
+  width: 240px;
+  height: 170px;
+}
+
+.poster-fan img {
+  position: absolute;
+  bottom: -30px;
+  left: 50%;
+  width: 110px;
+  aspect-ratio: 2 / 3;
+  object-fit: cover;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.5);
+  transform-origin: bottom center;
+}
+
+.poster-fan img:nth-child(1) {
+  transform: translateX(-50%) translateX(-60px) rotate(-14deg);
+}
+
+.poster-fan img:nth-child(2) {
+  transform: translateX(-50%) translateY(-12px);
+  z-index: 1;
+}
+
+.poster-fan img:nth-child(3) {
+  transform: translateX(-50%) translateX(60px) rotate(14deg);
+}
+
+@media (max-width: 700px) {
+  .poster-fan {
+    display: none;
+  }
+}
+
+.mood-idle-card h2,
+.mood-idle-title {
+  margin: 0;
+  font-size: 1.2rem;
+}
+
+.mood-idle-card p {
+  margin: 0;
+  max-width: 48ch;
+}
+
+.mood-idle-title {
+  margin-top: 0.75rem;
+}
+
 .list-head {
   display: flex;
   align-items: baseline;
