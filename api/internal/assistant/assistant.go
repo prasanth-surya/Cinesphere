@@ -339,7 +339,7 @@ func (s *Service) Ask(ctx context.Context, userID int64, mode catalog.Mode, text
 	// the floor goes back up once the language is let go of.
 	floors := []int{p.MinVotes, 20}
 	if it.Top {
-		floors = []int{p.MinVotes, 300, 50}
+		floors = []int{p.MinVotes, 300, 100}
 	}
 	attempt := func(q tmdb.DiscoverParams, langs []string, skipFirst bool) bool {
 		for i, floor := range floors {

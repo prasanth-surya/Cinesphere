@@ -114,6 +114,11 @@ func (s *Service) handleBrowse(w http.ResponseWriter, r *http.Request) {
 		p.SortBy = "popularity.desc"
 	case "rating":
 		p.SortBy = "vote_average.desc"
+		if p.MinVotes == 0 {
+			// A score needs a crowd behind it, or a 9.3 from a hundred
+			// people sits above the classics.
+			p.MinVotes = 300
+		}
 	case "newest":
 		p.SortBy = "primary_release_date.desc"
 	default:
