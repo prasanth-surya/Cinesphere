@@ -940,8 +940,18 @@ textarea:focus {
   display: none;
 }
 
+/* Whichever end has more beyond it fades out, so cut-off cards read as
+   "keep going" rather than as a hard edge. */
 .scroller-wrap.more-right .scroller {
   mask-image: linear-gradient(to right, #000 calc(100% - 56px), transparent);
+}
+
+.scroller-wrap.more-left .scroller {
+  mask-image: linear-gradient(to right, transparent, #000 56px);
+}
+
+.scroller-wrap.more-left.more-right .scroller {
+  mask-image: linear-gradient(to right, transparent, #000 56px, #000 calc(100% - 56px), transparent);
 }
 
 .scroll-arrow {
