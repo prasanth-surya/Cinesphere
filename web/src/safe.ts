@@ -29,7 +29,7 @@ export function useSafeMode(): [SafeLevel, (level: SafeLevel) => void] {
   return [level, set]
 }
 
-export const adultRated = (cert: string) => ['A', 'S', 'R', 'NC-17', 'X', '18', 'R18', 'TV-MA', 'NC17'].includes(cert)
+export const adultRated = (cert: string) => ['A', 'S', 'R', 'NC-17', 'X', '18', 'R18', 'TV-MA', 'NC17', 'adult (keywords)'].includes(cert)
 export const kidRated = (cert: string) => ['U', 'U/A 7+', 'UA 7+', 'G', 'PG', 'TV-Y', 'TV-Y7', 'TV-G', 'TV-PG', 'Uc', '0+', '6+', '7+'].includes(cert)
 
 // Whether a title with this certificate is hidden at the given level.

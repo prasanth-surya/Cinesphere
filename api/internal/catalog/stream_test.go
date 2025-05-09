@@ -123,3 +123,41 @@ func TestSafeModePagesExactlyTwentyWithoutLosingTitles(t *testing.T) {
 		t.Fatalf("page 3 should be empty: %v", ids(p3))
 	}
 }
+
+// A title page's certificate goes through the same judgement as the
+// lists: no certificate but telling keywords means adult.
+func TestExtrasCertificateUsesKeywords(t *testing.T) {
+	dsn := os.Getenv("TEST_DATABASE_URL")
+	if dsn == "" {
+		t.Skip("TEST_DATABASE_URL not set")
+	}
+	pool, err := db.Connect(context.Background(), dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	if err := db.Migrate(context.Background(), pool); err != nil {
+		t.Fatal(err)
+	}
+	pool.Exec(context.Background(), `delete from titles where tmdb_id = 9510`)
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/movie/9510":
+			w.Write([]byte(`{"id":9510,"title":"Unrated","genres":[],"release_dates":{"results":[]}}`))
+		case "/movie/9510/release_dates":
+			w.Write([]byte(`{"results":[]}`))
+		case "/movie/9510/keywords":
+			w.Write([]byte(`{"keywords":[{"id":1,"name":"softcore"}]}`))
+		default:
+			w.WriteHeader(404)
+			w.Write([]byte(`{"status_message":"nope"}`))
+		}
+	}))
+	defer upstream.Close()
+	c := catalog.New(pool, tmdb.New("k").WithBase(upstream.URL))
+	pool.Exec(context.Background(), `insert into titles (kind, tmdb_id, title) values ('movie', 9510, 'Unrated') on conflict do nothing`)
+	e, err := c.Extras(context.Background(), "movie", 9510)
+	if err != nil || e.Certification != tmdb.AdultByKeyword {
+		t.Fatalf("certification %q err %v", e.Certification, err)
+	}
+}

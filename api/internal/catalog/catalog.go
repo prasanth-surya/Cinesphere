@@ -73,9 +73,9 @@ func (s *Service) WithCountry(code string) *Service {
 
 // Extras are kept in memory for a day; a restart just asks again.
 func (s *Service) Extras(ctx context.Context, kind string, id int) (tmdb.Extras, error) {
-	key := fmt.Sprintf("%s:%d", kind, id)
+	ck := fmt.Sprintf("%s:%d", kind, id)
 	s.mu.Lock()
-	hit, ok := s.extras[key]
+	hit, ok := s.extras[ck]
 	s.mu.Unlock()
 	if ok && time.Since(hit.at) < titleTTL {
 		return hit.v, nil
@@ -84,9 +84,14 @@ func (s *Service) Extras(ctx context.Context, kind string, id int) (tmdb.Extras,
 	if err != nil {
 		return e, err
 	}
+	if e.Certification == "" && s.db != nil {
+		// No certificate in the details: the same judgement the lists
+		// use, which also reads the title's keywords.
+		e.Certification = s.certifications(ctx, []tmdb.Title{{Kind: kind, ID: id}})[key(kind, id)]
+	}
 	s.remember(ctx, e.Similar)
 	s.mu.Lock()
-	s.extras[key] = cachedExtras{at: time.Now(), v: e}
+	s.extras[ck] = cachedExtras{at: time.Now(), v: e}
 	s.mu.Unlock()
 	return e, nil
 }

@@ -195,3 +195,40 @@ func TestKeywordIDsCollectsEverySpelling(t *testing.T) {
 		t.Fatalf("ids %v err %v", ids, err)
 	}
 }
+
+// A title nobody has certified is judged by its keywords: softcore, nudity
+// and the like count as adult; anything else stays unrated.
+func TestCertificationFallsBackToKeywords(t *testing.T) {
+	c := fake(t, func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/movie/7/release_dates", "/movie/8/release_dates":
+			w.Write([]byte(`{"results":[{"iso_3166_1":"FR","release_dates":[{"certification":""}]}]}`))
+		case "/movie/7/keywords":
+			w.Write([]byte(`{"keywords":[{"id":1,"name":"photography"},{"id":2,"name":"softcore"}]}`))
+		case "/movie/8/keywords":
+			w.Write([]byte(`{"keywords":[{"id":3,"name":"photography"}]}`))
+		case "/movie/9/release_dates":
+			w.Write([]byte(`{"results":[{"iso_3166_1":"US","release_dates":[{"certification":"PG"}]}]}`))
+		case "/tv/5/content_ratings":
+			w.Write([]byte(`{"results":[]}`))
+		case "/tv/5/keywords":
+			w.Write([]byte(`{"results":[{"id":4,"name":"erotic thriller"}]}`))
+		default:
+			t.Errorf("unexpected %s", r.URL.Path)
+			w.WriteHeader(404)
+		}
+	})
+	ctx := context.Background()
+	if cert, err := c.Certification(ctx, "movie", 7); err != nil || !AdultRated(cert) || KidRated(cert) {
+		t.Fatalf("softcore keyword: %q %v", cert, err)
+	}
+	if cert, err := c.Certification(ctx, "movie", 8); err != nil || cert != "" {
+		t.Fatalf("harmless keywords: %q %v", cert, err)
+	}
+	if cert, err := c.Certification(ctx, "movie", 9); err != nil || cert != "PG" {
+		t.Fatalf("a rated title needs no keywords: %q %v", cert, err)
+	}
+	if cert, err := c.Certification(ctx, "tv", 5); err != nil || !AdultRated(cert) {
+		t.Fatalf("tv keyword: %q %v", cert, err)
+	}
+}

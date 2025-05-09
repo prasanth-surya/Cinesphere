@@ -32,6 +32,8 @@ func fakeTMDB(t *testing.T, hits *atomic.Int32) *httptest.Server {
 				return
 			}
 			w.Write([]byte(`{"id":5,"title":"Film","original_language":"te","genres":[{"id":28,"name":"Action"}]}`))
+		case "/movie/5/release_dates":
+			w.Write([]byte(`{"results":[{"iso_3166_1":"US","release_dates":[{"certification":"PG"}]}]}`))
 		case "/search/movie":
 			w.Write([]byte(`{"page":1,"total_pages":0,"total_results":0,"results":[]}`))
 		case "/search/person":
@@ -148,13 +150,14 @@ func TestExtrasAndEpisodes(t *testing.T) {
 	if e.Runtime != 100 || len(e.Cast) != 1 || len(e.Similar) != 1 {
 		t.Fatalf("extras %+v", e)
 	}
+	// The details carry no certificate, so it is looked up once (and kept).
 	get(t, srv.URL+"/api/catalog/movie/5/extras", &e)
-	if hits.Load() != 1 {
-		t.Fatalf("extras asked upstream %d times", hits.Load())
+	if hits.Load() != 2 || e.Certification != "PG" {
+		t.Fatalf("extras asked upstream %d times, certificate %q", hits.Load(), e.Certification)
 	}
 	var title tmdb.Title
 	get(t, srv.URL+"/api/catalog/movie/6", &title)
-	if title.Title != "Next" || hits.Load() != 1 {
+	if title.Title != "Next" || hits.Load() != 2 {
 		t.Fatalf("similar title not cached: %+v after %d calls", title, hits.Load())
 	}
 	var eps []tmdb.Episode
@@ -248,5 +251,31 @@ func TestReadyListsComeFromTMDB(t *testing.T) {
 	}
 	if status, _ := get("/api/lists/movie/best"); status != 404 {
 		t.Fatalf("unknown list: %d", status)
+	}
+}
+
+// Sorting by rating needs enough votes behind each score, or a 9.3 from a
+// hundred people outranks the classics.
+func TestRatingSortNeedsVotes(t *testing.T) {
+	var floors []string
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		floors = append(floors, r.URL.Query().Get("vote_count.gte"))
+		w.Write([]byte(`{"page":1,"total_pages":1,"total_results":0,"results":[]}`))
+	}))
+	t.Cleanup(upstream.Close)
+	c := catalog.New(nil, tmdb.New("k").WithBase(upstream.URL))
+	mux := http.NewServeMux()
+	c.Routes(mux)
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+	for _, q := range []string{"sort=rating", "sort=popular", "sort=rating&reach=hidden"} {
+		res, err := http.Get(srv.URL + "/api/catalog/movie?" + q)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+	}
+	if len(floors) != 3 || floors[0] != "300" || floors[1] != "50" || floors[2] != "150" {
+		t.Fatalf("vote floors %v", floors)
 	}
 }
