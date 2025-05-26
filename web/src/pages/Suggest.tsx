@@ -4,7 +4,6 @@ import { Link, Navigate } from 'react-router-dom'
 import { api, type Title } from '../api'
 import { useUser } from '../auth'
 import { TitleCard } from '../components/TitleCard'
-import { Modal } from '../components/Modal'
 import { Tiles } from '../components/Tiles'
 import { useArt } from '../art'
 import { optionTiles } from '../tiles'
@@ -38,9 +37,8 @@ export function Suggest() {
     queryFn: () => api.get<{ moods: string[]; time: string[]; company: string[] }>('/api/suggest/questions'),
   })
   const [answers, setAnswers] = useState<{ mood?: string; time?: string; company?: string }>({})
-  const [asking, setAsking] = useState(true)
   const art = useArt()
-  const ask = useMutation({ mutationFn: (a: typeof answers) => api.post<Suggestion>('/api/suggest', a), onSuccess: () => setAsking(false) })
+  const ask = useMutation({ mutationFn: (a: typeof answers) => api.post<Suggestion>('/api/suggest', a) })
   const needsSetup = !!profile.data && !profile.data.onboarded_at
   useEffect(() => {
     if (needsSetup) openOnboarding()
@@ -75,13 +73,7 @@ export function Suggest() {
           </div>
         )}
         <div className="onboarding-actions">
-          <button
-            className="btn btn-ghost"
-            onClick={() => {
-              ask.reset()
-              setAsking(true)
-            }}
-          >
+          <button className="btn btn-ghost" onClick={() => ask.reset()}>
             Ask again
           </button>
           <Link className="btn btn-ghost" to="/discover">
@@ -97,40 +89,30 @@ export function Suggest() {
   const moodTiles = q.moods.map((m) => ({ key: m, label: moodLabels(m), image: art.data?.moods[m] }))
   const timeTiles = optionTiles('time', q.time).map((t) => (t.key === 'binge' ? { ...t, label: 'All night' } : t))
 
+  // The three questions sit on the page itself; the answer takes its place.
   return (
     <div className="tonight">
-      <div className="card welcome">
-        <h1 style={{ marginBottom: '0.25rem' }}>What should I watch tonight?</h1>
-        <p className="muted">Three quick questions and you'll get a few picks.</p>
-        <button className="btn" onClick={() => setAsking(true)}>
-          Ask me
+      <h1 style={{ marginBottom: '0.25rem' }}>What should I watch tonight?</h1>
+      <p className="muted">Three quick questions and you'll get a few picks.</p>
+      <section className="question">
+        <h2>How are you feeling?</h2>
+        <Tiles one tiles={moodTiles} value={answers.mood ? [answers.mood] : []} onChange={pick('mood')} />
+      </section>
+      <section className="question">
+        <h2>How much time do you have?</h2>
+        <Tiles one compact tiles={timeTiles} value={answers.time ? [answers.time] : []} onChange={pick('time')} />
+      </section>
+      <section className="question">
+        <h2>Who is watching?</h2>
+        <Tiles one compact tiles={companyTiles} value={answers.company ? [answers.company] : []} onChange={pick('company')} />
+      </section>
+      {ask.isError && <p className="error">Could not find anything right now. Try again.</p>}
+      <div className="tonight-actions">
+        <span className="muted small">{ready ? 'Ready when you are.' : 'Pick one of each.'}</span>
+        <button className="btn" disabled={!ready || ask.isPending} onClick={() => ask.mutate(answers)}>
+          {ask.isPending ? 'Looking…' : 'Suggest'}
         </button>
       </div>
-      {asking && !needsSetup && (
-        <Modal title="Tonight" onClose={() => setAsking(false)} wide>
-          <section className="question">
-            <h2>How are you feeling?</h2>
-            <Tiles one tiles={moodTiles} value={answers.mood ? [answers.mood] : []} onChange={pick('mood')} />
-          </section>
-          <section className="question">
-            <h2>How much time do you have?</h2>
-            <Tiles one compact tiles={timeTiles} value={answers.time ? [answers.time] : []} onChange={pick('time')} />
-          </section>
-          <section className="question">
-            <h2>Who is watching?</h2>
-            <Tiles one compact tiles={companyTiles} value={answers.company ? [answers.company] : []} onChange={pick('company')} />
-          </section>
-          {ask.isError && <p className="error">Could not find anything right now. Try again.</p>}
-          <div className="modal-actions">
-            <button className="btn btn-ghost" onClick={() => setAsking(false)}>
-              Not now
-            </button>
-            <button className="btn" disabled={!ready || ask.isPending} onClick={() => ask.mutate(answers)}>
-              {ask.isPending ? 'Looking…' : 'Suggest'}
-            </button>
-          </div>
-        </Modal>
-      )}
     </div>
   )
 }
