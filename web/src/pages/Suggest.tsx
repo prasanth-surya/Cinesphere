@@ -118,7 +118,7 @@ export function Suggest() {
             step={0.5}
             value={minRating}
             onChange={(e) => setMinRating(Number(e.target.value))}
-            style={{ '--pct': `${(minRating / 9) * 100}%` } as React.CSSProperties}
+            style={{ '--p': minRating / 9 } as React.CSSProperties}
             aria-label="Minimum rating"
             aria-valuetext={minRating ? `${minRating.toFixed(1)} and up` : 'Any rating'}
           />

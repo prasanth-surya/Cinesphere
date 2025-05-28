@@ -2773,12 +2773,16 @@ label.inline {
 }
 
 .rating-slider input[type='range'] {
-  --pct: 0%;
+  --p: 0; /* 0..1, how far along the thumb is */
+  --thumb: 20px;
+  /* The thumb's centre travels from half a thumb in to half a thumb from
+     the end, so the fill is measured the same way or it drifts at the ends. */
+  --fill: calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--p));
   flex: 1;
   appearance: none;
   height: 6px;
   border-radius: 3px;
-  background: linear-gradient(to right, var(--accent) var(--pct), var(--line) var(--pct));
+  background: linear-gradient(to right, var(--accent) var(--fill), var(--line) var(--fill));
   outline: none;
   cursor: pointer;
 }
