@@ -66,11 +66,11 @@ export function Suggest() {
           {moodLabels(s.answers.mood)}, {timeLabels(s.answers.time).toLowerCase()}, {companyLabels[s.answers.company]?.toLowerCase()}
           {s.answers.min_rating ? `, rated ${s.answers.min_rating.toFixed(1)} and up` : ''}.
         </p>
-        {s.picks.length === 0 ? (
+        {(s.picks ?? []).length === 0 ? (
           <p className="muted">Nothing fits that well tonight. Try a different mood.</p>
         ) : (
           <div className="picks">
-            {s.picks.map((t) => (
+            {(s.picks ?? []).map((t) => (
               <div key={`${t.kind}-${t.id}`} className="pick">
                 <TitleCard title={t} />
                 <p className="muted small">{t.why}</p>
