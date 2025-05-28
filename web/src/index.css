@@ -448,11 +448,19 @@ textarea {
   padding: 0.55rem 0.7rem;
 }
 
+/* Focus is quiet: the border lightens a touch and a faint ring sits
+   around it, enough to find the field without a hard violet frame. */
+:root {
+  --focus-line: rgba(185, 166, 255, 0.45);
+  --focus-ring: 0 0 0 3px rgba(124, 92, 255, 0.14);
+}
+
 input:focus,
 select:focus,
 textarea:focus {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
+  outline: none;
+  border-color: var(--focus-line);
+  box-shadow: var(--focus-ring);
 }
 
 .small {
@@ -2631,7 +2639,8 @@ label.inline {
 }
 
 .new-collection:focus-within {
-  border-color: var(--accent);
+  border-color: var(--focus-line);
+  box-shadow: var(--focus-ring);
 }
 
 .new-collection input {
@@ -2802,10 +2811,6 @@ label.inline {
   scrollbar-width: thin;
   padding: 4px 0.4rem 4px 4px;
   margin-left: -4px;
-}
-
-.filter-group select:focus {
-  outline-offset: 0;
 }
 
 .filters-toggle {
