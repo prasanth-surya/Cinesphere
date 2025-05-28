@@ -3,9 +3,11 @@ package suggest_test
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/cookiejar"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"strings"
 	"testing"
@@ -219,5 +221,37 @@ func TestSuggestHonoursAMinimumRating(t *testing.T) {
 	}
 	if !found {
 		t.Fatalf("asked %v", *asked)
+	}
+}
+
+// No fitting title is an empty list, never null: the page reads its length.
+func TestSuggestWithNothingFittingIsAnEmptyList(t *testing.T) {
+	srv, c, _ := setup(t)
+	do(t, c, "PUT", srv.URL+"/api/profile", `{"languages":["te"],"genres":[18],"kinds":["movie"],"moods":[],"time_per_day":"1h"}`)
+	res := do(t, c, "POST", srv.URL+"/api/suggest", `{"mood":"funny","time":"2h","company":"alone","min_rating":9.5}`)
+	if res.StatusCode != 200 {
+		t.Fatalf("suggest: %d", res.StatusCode)
+	}
+	body, _ := io.ReadAll(res.Body)
+	res.Body.Close()
+	if !strings.Contains(string(body), `"picks":[]`) {
+		t.Fatalf("body %s", body)
+	}
+}
+
+// Safe mode may drop every pick; what is left is still a list, not null.
+func TestSuggestInKidsModeWithEverythingDroppedIsAnEmptyList(t *testing.T) {
+	srv, c, _ := setup(t)
+	do(t, c, "PUT", srv.URL+"/api/profile", `{"languages":["te"],"genres":[18],"kinds":["movie"],"moods":[],"time_per_day":"1h"}`)
+	u, _ := url.Parse(srv.URL)
+	c.Jar.SetCookies(u, []*http.Cookie{{Name: "cs_safe", Value: "kids"}})
+	res := do(t, c, "POST", srv.URL+"/api/suggest", `{"mood":"funny","time":"2h","company":"alone"}`)
+	if res.StatusCode != 200 {
+		t.Fatalf("suggest: %d", res.StatusCode)
+	}
+	body, _ := io.ReadAll(res.Body)
+	res.Body.Close()
+	if !strings.Contains(string(body), `"picks":[]`) {
+		t.Fatalf("body %s", body)
 	}
 }

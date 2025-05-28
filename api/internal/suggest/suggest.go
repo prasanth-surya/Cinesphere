@@ -427,7 +427,7 @@ func (s *Service) handleSuggest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if catalog.SafeMode(r) {
-		var picks []Pick
+		picks := []Pick{} // never nil: the page reads its length
 		for _, pk := range out.Picks {
 			if len(s.catalog.Filter(r.Context(), catalog.Level(r), []tmdb.Title{pk.Title})) > 0 {
 				picks = append(picks, pk)
