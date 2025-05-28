@@ -4,6 +4,7 @@ import { Link, Navigate } from 'react-router-dom'
 import { api, type Title } from '../api'
 import { useUser } from '../auth'
 import { TitleCard } from '../components/TitleCard'
+import { Star } from '../components/Star'
 import { Tiles } from '../components/Tiles'
 import { useArt } from '../art'
 import { openOnboarding } from '../onboarding'
@@ -62,10 +63,24 @@ export function Suggest() {
     return (
       <div>
         <h1>For tonight</h1>
-        <p className="muted">
-          {moodLabels(s.answers.mood)}, {timeLabels(s.answers.time).toLowerCase()}, {companyLabels[s.answers.company]?.toLowerCase()}
-          {s.answers.min_rating ? `, rated ${s.answers.min_rating.toFixed(1)} and up` : ''}.
-        </p>
+        {/* What was asked, as chips, with a way to get other picks for the same ask. */}
+        <div className="tonight-summary">
+          <span className="chip">{moodLabels(s.answers.mood)}</span>
+          <span className="chip">{companyLabels[s.answers.company] ?? s.answers.company}</span>
+          <span className="chip">{timeLabels(s.answers.time)}</span>
+          {s.answers.min_rating ? (
+            <span className="chip">
+              <Star size={12} /> {s.answers.min_rating.toFixed(1)} and up
+            </span>
+          ) : null}
+          <button className="btn btn-ghost small refresh" onClick={() => ask.mutate(answers)} disabled={ask.isPending} aria-label="Other picks for the same answers">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={ask.isPending ? 'spin' : ''}>
+              <path d="M21 12a9 9 0 1 1-2.6-6.4" />
+              <path d="M21 3v6h-6" />
+            </svg>
+            {ask.isPending ? 'Looking…' : 'Other picks'}
+          </button>
+        </div>
         {(s.picks ?? []).length === 0 ? (
           <p className="muted">Nothing fits that well tonight. Try a different mood.</p>
         ) : (
