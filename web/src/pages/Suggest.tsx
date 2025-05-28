@@ -6,7 +6,6 @@ import { useUser } from '../auth'
 import { TitleCard } from '../components/TitleCard'
 import { Tiles } from '../components/Tiles'
 import { useArt } from '../art'
-import { optionTiles } from '../tiles'
 import { openOnboarding } from '../onboarding'
 import { label, useProfile } from '../profile'
 import { Loading } from '../components/Loading'
@@ -36,9 +35,13 @@ export function Suggest() {
     queryKey: ['suggest-questions'],
     queryFn: () => api.get<{ moods: string[]; time: string[]; company: string[] }>('/api/suggest/questions'),
   })
-  const [answers, setAnswers] = useState<{ mood?: string; time?: string; company?: string }>({})
+  const [answers, setAnswers] = useState<{ mood?: string; company?: string }>({})
   const art = useArt()
-  const ask = useMutation({ mutationFn: (a: typeof answers) => api.post<Suggestion>('/api/suggest', a) })
+  // How much time there is comes from the profile (set at onboarding),
+  // so the page only asks what changes night to night.
+  const ask = useMutation({
+    mutationFn: (a: typeof answers) => api.post<Suggestion>('/api/suggest', { ...a, time: profile.data?.time_per_day || '2h' }),
+  })
   const needsSetup = !!profile.data && !profile.data.onboarded_at
   useEffect(() => {
     if (needsSetup) openOnboarding()
@@ -50,7 +53,7 @@ export function Suggest() {
   if (!questions.data) return <p className="error">Could not load the questions.</p>
 
   const q = questions.data
-  const ready = answers.mood && answers.time && answers.company
+  const ready = answers.mood && answers.company
 
   if (ask.data) {
     const s = ask.data
@@ -84,23 +87,18 @@ export function Suggest() {
     )
   }
 
-  const pick = (key: 'mood' | 'time' | 'company') => (v: string[]) => setAnswers({ ...answers, [key]: v[0] })
+  const pick = (key: 'mood' | 'company') => (v: string[]) => setAnswers({ ...answers, [key]: v[0] })
   const companyTiles = q.company.map((c) => ({ key: c, label: companyLabels[c] ?? c }))
   const moodTiles = q.moods.map((m) => ({ key: m, label: moodLabels(m), image: art.data?.moods[m] }))
-  const timeTiles = optionTiles('time', q.time).map((t) => (t.key === 'binge' ? { ...t, label: 'All night' } : t))
 
   // The three questions sit on the page itself; the answer takes its place.
   return (
     <div className="tonight">
       <h1 style={{ marginBottom: '0.25rem' }}>What should I watch tonight?</h1>
-      <p className="muted">Three quick questions and you'll get a few picks.</p>
+      <p className="muted">Two quick questions and you'll get a few picks.</p>
       <section className="question">
         <h2>How are you feeling?</h2>
         <Tiles one tiles={moodTiles} value={answers.mood ? [answers.mood] : []} onChange={pick('mood')} />
-      </section>
-      <section className="question">
-        <h2>How much time do you have?</h2>
-        <Tiles one compact tiles={timeTiles} value={answers.time ? [answers.time] : []} onChange={pick('time')} />
       </section>
       <section className="question">
         <h2>Who is watching?</h2>
@@ -108,7 +106,7 @@ export function Suggest() {
       </section>
       {ask.isError && <p className="error">Could not find anything right now. Try again.</p>}
       <div className="tonight-actions">
-        <span className="muted small">{ready ? 'Ready when you are.' : 'Pick one of each.'}</span>
+        <span className="muted small">{ready ? 'Ready when you are.' : 'Pick a mood and who is watching.'}</span>
         <button className="btn" disabled={!ready || ask.isPending} onClick={() => ask.mutate(answers)}>
           {ask.isPending ? 'Looking…' : 'Suggest'}
         </button>
