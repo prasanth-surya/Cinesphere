@@ -4,6 +4,7 @@ import { api, poster, type Page } from '../api'
 import { useArt } from '../art'
 import { TitleCard } from '../components/TitleCard'
 import { SkeletonGrid } from '../components/Skeleton'
+import { Loading } from '../components/Loading'
 import { label } from '../profile'
 import { usePageTitle } from '../title'
 import { FilmIcon, TvIcon } from '../components/Icons'
@@ -44,7 +45,9 @@ export function Mood() {
     queryKey: ['mood', mood, kind, page],
     queryFn: () => api.get<Page>(`/api/mood/${mood}?kind=${kind}&page=${page}`),
     enabled: mood !== '',
-    placeholderData: (prev) => prev,
+    // Turning a page keeps the old one in view while the next loads; a
+    // new mood or kind starts afresh, with a loader in the list's place.
+    placeholderData: (prev, prevQuery) => (prevQuery?.queryKey[1] === mood && prevQuery?.queryKey[2] === kind ? prev : undefined),
   })
   const set = (patch: Record<string, string>) => {
     const next: Record<string, string> = { mood, kind, ...patch }
@@ -114,7 +117,7 @@ export function Mood() {
             </div>
           </div>
           {results.isError && <p className="error">Could not load titles.</p>}
-          {results.isPending && <SkeletonGrid />}
+          {results.isPending && <Loading compact label={`Finding something ${label('moods', mood).toLowerCase()}`} />}
           {results.data && results.data.results.length > 0 && (
             <div className={`grid ${results.isFetching ? 'dim' : ''}`}>
               {results.data.results.map((t) => <TitleCard key={`${t.kind}-${t.id}`} title={t} />)}

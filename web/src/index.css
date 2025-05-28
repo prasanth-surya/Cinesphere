@@ -1054,6 +1054,15 @@ textarea:focus {
   letter-spacing: 0.1em;
 }
 
+.loading.compact {
+  min-height: 260px;
+  gap: 0.5rem;
+}
+
+.loading.compact .brand {
+  display: none;
+}
+
 .scroller > * {
   flex: 0 0 auto;
   scroll-snap-align: start;
