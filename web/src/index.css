@@ -850,6 +850,19 @@ textarea:focus {
   padding: 4rem 1rem;
 }
 
+.crash-detail {
+  display: inline-block;
+  margin: 0 auto 1rem;
+  padding: 0.4rem 0.7rem;
+  border-radius: 8px;
+  background: var(--bg-raised);
+  border: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 0.8rem;
+  max-width: 60ch;
+  overflow-wrap: anywhere;
+}
+
 .onboarding {
   display: flex;
   flex-direction: column;
