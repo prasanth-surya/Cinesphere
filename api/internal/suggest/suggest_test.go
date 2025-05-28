@@ -36,7 +36,7 @@ func setup(t *testing.T) (*httptest.Server, *http.Client, *[]string) {
 	pool.Exec(ctx, `delete from users where email = 's@example.com'`)
 	asked := []string{}
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		asked = append(asked, r.URL.Path+"?"+r.URL.Query().Get("with_original_language")+"&"+r.URL.Query().Get("with_keywords"))
+		asked = append(asked, r.URL.Path+"?"+r.URL.Query().Get("with_original_language")+"&"+r.URL.Query().Get("with_keywords")+"&"+r.URL.Query().Get("vote_average.gte"))
 		switch r.URL.Path {
 		case "/search/keyword":
 			w.Write([]byte(`{"results":[{"id":901,"name":"` + r.URL.Query().Get("query") + `"}]}`))
@@ -190,6 +190,34 @@ func TestMoodKeywordsFallBackToGenres(t *testing.T) {
 		}
 	}
 	if !withKeywords || !without {
+		t.Fatalf("asked %v", *asked)
+	}
+}
+
+// A minimum rating from the slider reaches the catalogue query, and
+// drops picks the fake returns below it.
+func TestSuggestHonoursAMinimumRating(t *testing.T) {
+	srv, c, asked := setup(t)
+	do(t, c, "PUT", srv.URL+"/api/profile", `{"languages":["te"],"genres":[18],"kinds":["movie"],"moods":[],"time_per_day":"1h"}`)
+	res := do(t, c, "POST", srv.URL+"/api/suggest", `{"mood":"funny","time":"2h","company":"alone","min_rating":7.5}`)
+	if res.StatusCode != 200 {
+		t.Fatalf("suggest: %d", res.StatusCode)
+	}
+	var out suggest.Suggestion
+	json.NewDecoder(res.Body).Decode(&out)
+	res.Body.Close()
+	for _, p := range out.Picks {
+		if p.VoteAverage < 7.5 {
+			t.Fatalf("pick below the floor: %+v", p.Title)
+		}
+	}
+	found := false
+	for _, q := range *asked {
+		if strings.HasPrefix(q, "/discover/movie?") && strings.HasSuffix(q, "&7.5") {
+			found = true
+		}
+	}
+	if !found {
 		t.Fatalf("asked %v", *asked)
 	}
 }

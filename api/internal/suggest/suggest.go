@@ -101,6 +101,8 @@ type Answers struct {
 	Time     string `json:"time"`     // 30m, 1h, 2h, binge
 	Company  string `json:"company"`  // alone, partner, family, friends
 	Language string `json:"language"` // optional override, iso 639-1
+	// MinRating keeps only titles scored at least this on TMDB; 0 is any.
+	MinRating float64 `json:"min_rating,omitempty"`
 }
 
 type Pick struct {
@@ -208,13 +210,22 @@ func (s *Service) Suggest(ctx context.Context, userID int64, a Answers) (Suggest
 		for _, lang := range languages {
 			p := s.moodParams(ctx, mood, kind)
 			p.Language, p.SortBy, p.Page = lang, "popularity.desc", 1+s.rand.Intn(3)
+			if a.MinRating > 0 {
+				p.MinRating, p.MinVotes = a.MinRating, 100
+			}
 			page, err := s.browseMood(ctx, kind, p)
+			if err == nil && len(page.Results) == 0 && p.Page > 1 {
+				// A narrow ask (a small language, a high floor) may not
+				// reach the random page; the first one still has titles.
+				p.Page = 1
+				page, err = s.browseMood(ctx, kind, p)
+			}
 			if err != nil {
 				return Suggestion{}, err
 			}
 			for _, t := range page.Results {
 				key := t.Kind + ":" + itoa(t.ID)
-				if seen[key] {
+				if seen[key] || t.VoteAverage < a.MinRating {
 					continue
 				}
 				seen[key] = true
