@@ -4,6 +4,7 @@ import { Link, Navigate } from 'react-router-dom'
 import { api, type Title } from '../api'
 import { useUser } from '../auth'
 import { TitleCard } from '../components/TitleCard'
+import { Star } from '../components/Star'
 import { Tiles } from '../components/Tiles'
 import { useArt } from '../art'
 import { openOnboarding } from '../onboarding'
@@ -14,7 +15,7 @@ import { usePageTitle } from '../title'
 interface Suggestion {
   id: number
   asked_at: string
-  answers: { mood: string; time: string; company: string }
+  answers: { mood: string; time: string; company: string; min_rating?: number }
   picks: (Title & { why: string })[]
 }
 
@@ -36,11 +37,13 @@ export function Suggest() {
     queryFn: () => api.get<{ moods: string[]; time: string[]; company: string[] }>('/api/suggest/questions'),
   })
   const [answers, setAnswers] = useState<{ mood?: string; company?: string }>({})
+  const [minRating, setMinRating] = useState(0)
   const art = useArt()
   // How much time there is comes from the profile (set at onboarding),
   // so the page only asks what changes night to night.
   const ask = useMutation({
-    mutationFn: (a: typeof answers) => api.post<Suggestion>('/api/suggest', { ...a, time: profile.data?.time_per_day || '2h' }),
+    mutationFn: (a: typeof answers) =>
+      api.post<Suggestion>('/api/suggest', { ...a, time: profile.data?.time_per_day || '2h', min_rating: minRating || undefined }),
   })
   const needsSetup = !!profile.data && !profile.data.onboarded_at
   useEffect(() => {
@@ -61,7 +64,8 @@ export function Suggest() {
       <div>
         <h1>For tonight</h1>
         <p className="muted">
-          {moodLabels(s.answers.mood)}, {timeLabels(s.answers.time).toLowerCase()}, {companyLabels[s.answers.company]?.toLowerCase()}.
+          {moodLabels(s.answers.mood)}, {timeLabels(s.answers.time).toLowerCase()}, {companyLabels[s.answers.company]?.toLowerCase()}
+          {s.answers.min_rating ? `, rated ${s.answers.min_rating.toFixed(1)} and up` : ''}.
         </p>
         {s.picks.length === 0 ? (
           <p className="muted">Nothing fits that well tonight. Try a different mood.</p>
@@ -103,6 +107,31 @@ export function Suggest() {
       <section className="question">
         <h2>Who is watching?</h2>
         <Tiles one compact tiles={companyTiles} value={answers.company ? [answers.company] : []} onChange={pick('company')} />
+      </section>
+      <section className="question">
+        <h2>How good should it be?</h2>
+        <div className="rating-slider">
+          <input
+            type="range"
+            min={0}
+            max={9}
+            step={0.5}
+            value={minRating}
+            onChange={(e) => setMinRating(Number(e.target.value))}
+            style={{ '--pct': `${(minRating / 9) * 100}%` } as React.CSSProperties}
+            aria-label="Minimum rating"
+            aria-valuetext={minRating ? `${minRating.toFixed(1)} and up` : 'Any rating'}
+          />
+          <span className="rating-value">
+            {minRating ? (
+              <>
+                <Star size={16} /> {minRating.toFixed(1)} and up
+              </>
+            ) : (
+              'Any rating'
+            )}
+          </span>
+        </div>
       </section>
       {ask.isError && <p className="error">Could not find anything right now. Try again.</p>}
       <div className="tonight-actions">
