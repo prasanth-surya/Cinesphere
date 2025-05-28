@@ -175,7 +175,7 @@ func scoredOf(ts []tmdb.Title) []scored {
 	return out
 }
 
-func (s *Service) Suggest(ctx context.Context, userID int64, a Answers) (Suggestion, error) {
+func (s *Service) Suggest(ctx context.Context, userID int64, mode catalog.Mode, a Answers) (Suggestion, error) {
 	mood, ok := MoodByKey(a.Mood)
 	if !ok || !containsString(profile.TimeOptions, a.Time) {
 		return Suggestion{}, ErrBadAnswers
@@ -234,6 +234,22 @@ func (s *Service) Suggest(ctx context.Context, userID int64, a Answers) (Suggest
 		}
 	}
 	candidates = s.dropSeen(ctx, userID, candidates)
+	// Safe and kids mode are applied here, to the whole pool, so the
+	// picks are chosen from what may be shown rather than thinned after.
+	candidates = s.allowed(ctx, mode, candidates)
+	// Asking again should bring something new: what the last few asks
+	// offered sits out, unless that would leave nothing at all.
+	if recent := s.recentPicks(ctx, userID); len(recent) > 0 {
+		fresh := []scored{}
+		for _, c := range candidates {
+			if !recent[c.Kind+":"+itoa(c.ID)] {
+				fresh = append(fresh, c)
+			}
+		}
+		if len(fresh) > 0 {
+			candidates = fresh
+		}
+	}
 	sort.SliceStable(candidates, func(i, j int) bool { return candidates[i].score > candidates[j].score })
 
 	picks := []Pick{}
@@ -278,6 +294,48 @@ func (s *Service) History(ctx context.Context, userID int64) ([]Suggestion, erro
 type scored struct {
 	tmdb.Title
 	score float64
+}
+
+// allowed keeps the candidates the catalogue mode lets through.
+func (s *Service) allowed(ctx context.Context, mode catalog.Mode, in []scored) []scored {
+	if mode == catalog.Everything || len(in) == 0 {
+		return in
+	}
+	titles := make([]tmdb.Title, 0, len(in))
+	for _, c := range in {
+		titles = append(titles, c.Title)
+	}
+	ok := map[string]bool{}
+	for _, t := range s.catalog.Filter(ctx, mode, titles) {
+		ok[t.Kind+":"+itoa(t.ID)] = true
+	}
+	out := []scored{}
+	for _, c := range in {
+		if ok[c.Kind+":"+itoa(c.ID)] {
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
+// recentPicks is everything the last few asks suggested.
+func (s *Service) recentPicks(ctx context.Context, userID int64) map[string]bool {
+	out := map[string]bool{}
+	rows, err := s.db.Query(ctx, `select picks from suggestions where user_id = $1 order by asked_at desc limit 6`, userID)
+	if err != nil {
+		return out
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var raw []byte
+		var picks []Pick
+		if rows.Scan(&raw) == nil && json.Unmarshal(raw, &picks) == nil {
+			for _, p := range picks {
+				out[p.Kind+":"+itoa(p.ID)] = true
+			}
+		}
+	}
+	return out
 }
 
 // Anything already watched or rated stays out of the picks.
@@ -417,7 +475,7 @@ func (s *Service) handleSuggest(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, http.StatusBadRequest, ErrBadAnswers.Error())
 		return
 	}
-	out, err := s.Suggest(r.Context(), auth.UserFrom(r.Context()).ID, a)
+	out, err := s.Suggest(r.Context(), auth.UserFrom(r.Context()).ID, catalog.Level(r), a)
 	if errors.Is(err, ErrBadAnswers) {
 		httpx.Error(w, http.StatusBadRequest, err.Error())
 		return
@@ -425,15 +483,6 @@ func (s *Service) handleSuggest(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		httpx.Error(w, http.StatusBadGateway, "could not find anything right now")
 		return
-	}
-	if catalog.SafeMode(r) {
-		picks := []Pick{} // never nil: the page reads its length
-		for _, pk := range out.Picks {
-			if len(s.catalog.Filter(r.Context(), catalog.Level(r), []tmdb.Title{pk.Title})) > 0 {
-				picks = append(picks, pk)
-			}
-		}
-		out.Picks = picks
 	}
 	httpx.JSON(w, http.StatusOK, out)
 }

@@ -50,7 +50,10 @@ func setup(t *testing.T) (*httptest.Server, *http.Client, *[]string) {
 			w.Write([]byte(`{"page":1,"total_pages":1,"total_results":3,"results":[
 			  {"id":1,"title":"Seen","original_language":"te","genre_ids":[35],"vote_average":8,"vote_count":500},
 			  {"id":2,"title":"Fit","original_language":"te","genre_ids":[35,18],"vote_average":7,"vote_count":500},
-			  {"id":3,"title":"Meh","original_language":"en","genre_ids":[16],"vote_average":6,"vote_count":50}]}`))
+			  {"id":3,"title":"Meh","original_language":"en","genre_ids":[16],"vote_average":6,"vote_count":50},
+			  {"id":4,"title":"Kid","original_language":"en","genre_ids":[16],"vote_average":5,"vote_count":50}]}`))
+		case "/movie/4/release_dates":
+			w.Write([]byte(`{"results":[{"iso_3166_1":"IN","release_dates":[{"certification":"U"}]}]}`))
 		case "/movie/1":
 			w.Write([]byte(`{"id":1,"title":"Seen","genres":[]}`))
 		default:
@@ -95,7 +98,7 @@ func TestSuggestUsesProfileAndSkipsWatched(t *testing.T) {
 	}
 	var out suggest.Suggestion
 	json.NewDecoder(res.Body).Decode(&out)
-	if len(out.Picks) != 2 || out.Picks[0].Title.Title != "Fit" || out.Picks[1].Title.Title != "Meh" {
+	if len(out.Picks) != 3 || out.Picks[0].Title.Title != "Fit" || out.Picks[1].Title.Title != "Meh" || out.Picks[2].Title.Title != "Kid" {
 		t.Fatalf("picks %+v", out.Picks)
 	}
 	if out.Picks[0].Why == "" {
@@ -110,7 +113,7 @@ func TestSuggestUsesProfileAndSkipsWatched(t *testing.T) {
 	res = do(t, c, "GET", srv.URL+"/api/suggest", "")
 	var history []suggest.Suggestion
 	json.NewDecoder(res.Body).Decode(&history)
-	if len(history) != 1 || history[0].Answers.Mood != "funny" || len(history[0].Picks) != 2 {
+	if len(history) != 1 || history[0].Answers.Mood != "funny" || len(history[0].Picks) != 3 {
 		t.Fatalf("history %+v", history)
 	}
 }
@@ -139,7 +142,7 @@ func TestMoodBrowsingSkipsWhatWasWatched(t *testing.T) {
 		} `json:"results"`
 	}
 	json.NewDecoder(res.Body).Decode(&page)
-	if len(page.Results) != 2 || page.Results[0].ID == 1 || page.Results[1].ID == 1 {
+	if len(page.Results) != 3 || page.Results[0].ID == 1 || page.Results[1].ID == 1 || page.Results[2].ID == 1 {
 		t.Fatalf("results %+v", page.Results)
 	}
 	if res := do(t, c, "GET", srv.URL+"/api/mood/angry", ""); res.StatusCode != 404 {
@@ -178,7 +181,7 @@ func TestMoodKeywordsFallBackToGenres(t *testing.T) {
 	}
 	json.NewDecoder(res.Body).Decode(&page)
 	res.Body.Close()
-	if len(page.Results) != 3 {
+	if len(page.Results) != 4 {
 		t.Fatalf("results %+v", page.Results)
 	}
 	withKeywords, without := false, false
@@ -239,8 +242,9 @@ func TestSuggestWithNothingFittingIsAnEmptyList(t *testing.T) {
 	}
 }
 
-// Safe mode may drop every pick; what is left is still a list, not null.
-func TestSuggestInKidsModeWithEverythingDroppedIsAnEmptyList(t *testing.T) {
+// Kids mode is applied to the candidates, not to the three picks: the one
+// title certified for children ranks fourth and still comes through.
+func TestSuggestInKidsModePicksFromWhatIsAllowed(t *testing.T) {
 	srv, c, _ := setup(t)
 	do(t, c, "PUT", srv.URL+"/api/profile", `{"languages":["te"],"genres":[18],"kinds":["movie"],"moods":[],"time_per_day":"1h"}`)
 	u, _ := url.Parse(srv.URL)
@@ -249,9 +253,32 @@ func TestSuggestInKidsModeWithEverythingDroppedIsAnEmptyList(t *testing.T) {
 	if res.StatusCode != 200 {
 		t.Fatalf("suggest: %d", res.StatusCode)
 	}
-	body, _ := io.ReadAll(res.Body)
+	var out suggest.Suggestion
+	json.NewDecoder(res.Body).Decode(&out)
 	res.Body.Close()
-	if !strings.Contains(string(body), `"picks":[]`) {
-		t.Fatalf("body %s", body)
+	if len(out.Picks) != 1 || out.Picks[0].Title.Title != "Kid" {
+		t.Fatalf("picks %+v", out.Picks)
+	}
+}
+
+// Asking again with the same answers gives titles not suggested just now;
+// once everything has been offered, the best come round again.
+func TestAskingAgainRotatesThePicks(t *testing.T) {
+	srv, c, _ := setup(t)
+	do(t, c, "PUT", srv.URL+"/api/profile", `{"languages":["te"],"genres":[18],"kinds":["movie"],"moods":[],"time_per_day":"1h"}`)
+	names := func() []string {
+		res := do(t, c, "POST", srv.URL+"/api/suggest", `{"mood":"funny","time":"2h","company":"alone"}`)
+		var out suggest.Suggestion
+		json.NewDecoder(res.Body).Decode(&out)
+		res.Body.Close()
+		var ns []string
+		for _, p := range out.Picks {
+			ns = append(ns, p.Title.Title)
+		}
+		return ns
+	}
+	first, second, third := names(), names(), names()
+	if strings.Join(first, ",") != "Fit,Seen,Meh" || strings.Join(second, ",") != "Kid" || strings.Join(third, ",") != "Fit,Seen,Meh" {
+		t.Fatalf("first %v second %v third %v", first, second, third)
 	}
 }
