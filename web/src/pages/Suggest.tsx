@@ -4,7 +4,6 @@ import { Link, Navigate } from 'react-router-dom'
 import { api, type Title } from '../api'
 import { useUser } from '../auth'
 import { TitleCard } from '../components/TitleCard'
-import { Star } from '../components/Star'
 import { Tiles } from '../components/Tiles'
 import { useArt } from '../art'
 import { openOnboarding } from '../onboarding'
@@ -93,6 +92,13 @@ export function Suggest() {
 
   const pick = (key: 'mood' | 'company') => (v: string[]) => setAnswers({ ...answers, [key]: v[0] })
   const companyTiles = q.company.map((c) => ({ key: c, label: companyLabels[c] ?? c }))
+  const ratingTiles = [
+    { key: '0', label: 'Any rating', sub: 'Surprise me' },
+    { key: '6', label: '6.0 and up', sub: 'Decent' },
+    { key: '7', label: '7.0 and up', sub: 'Good' },
+    { key: '7.5', label: '7.5 and up', sub: 'Great' },
+    { key: '8', label: '8.0 and up', sub: 'The best' },
+  ]
   const moodTiles = q.moods.map((m) => ({ key: m, label: moodLabels(m), image: art.data?.moods[m] }))
 
   // The three questions sit on the page itself; the answer takes its place.
@@ -110,28 +116,7 @@ export function Suggest() {
       </section>
       <section className="question">
         <h2>How good should it be?</h2>
-        <div className="rating-slider">
-          <input
-            type="range"
-            min={0}
-            max={9}
-            step={0.5}
-            value={minRating}
-            onChange={(e) => setMinRating(Number(e.target.value))}
-            style={{ '--p': minRating / 9 } as React.CSSProperties}
-            aria-label="Minimum rating"
-            aria-valuetext={minRating ? `${minRating.toFixed(1)} and up` : 'Any rating'}
-          />
-          <span className="rating-value">
-            {minRating ? (
-              <>
-                <Star size={16} /> {minRating.toFixed(1)} and up
-              </>
-            ) : (
-              'Any rating'
-            )}
-          </span>
-        </div>
+        <Tiles one compact tiles={ratingTiles} value={[String(minRating)]} onChange={(v) => setMinRating(Number(v[0] ?? 0))} />
       </section>
       {ask.isError && <p className="error">Could not find anything right now. Try again.</p>}
       <div className="tonight-actions">
