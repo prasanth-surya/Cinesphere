@@ -225,7 +225,8 @@ func (s *Service) Suggest(ctx context.Context, userID int64, mode catalog.Mode, 
 			}
 			for _, t := range page.Results {
 				key := t.Kind + ":" + itoa(t.ID)
-				if seen[key] || t.VoteAverage < a.MinRating {
+				// Under five with votes behind it is a dud or a joke vote.
+				if seen[key] || t.VoteAverage < a.MinRating || (t.VoteCount >= 20 && t.VoteAverage < 5) {
 					continue
 				}
 				seen[key] = true

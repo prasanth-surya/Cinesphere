@@ -51,7 +51,8 @@ func setup(t *testing.T) (*httptest.Server, *http.Client, *[]string) {
 			  {"id":1,"title":"Seen","original_language":"te","genre_ids":[35],"vote_average":8,"vote_count":500},
 			  {"id":2,"title":"Fit","original_language":"te","genre_ids":[35,18],"vote_average":7,"vote_count":500},
 			  {"id":3,"title":"Meh","original_language":"en","genre_ids":[16],"vote_average":6,"vote_count":50},
-			  {"id":4,"title":"Kid","original_language":"en","genre_ids":[16],"vote_average":5,"vote_count":50}]}`))
+			  {"id":4,"title":"Kid","original_language":"en","genre_ids":[16],"vote_average":5,"vote_count":50},
+			  {"id":5,"title":"Junk","original_language":"te","genre_ids":[35,18],"vote_average":0.8,"vote_count":60}]}`))
 		case "/movie/4/release_dates":
 			w.Write([]byte(`{"results":[{"iso_3166_1":"IN","release_dates":[{"certification":"U"}]}]}`))
 		case "/movie/1":
@@ -142,7 +143,7 @@ func TestMoodBrowsingSkipsWhatWasWatched(t *testing.T) {
 		} `json:"results"`
 	}
 	json.NewDecoder(res.Body).Decode(&page)
-	if len(page.Results) != 3 || page.Results[0].ID == 1 || page.Results[1].ID == 1 || page.Results[2].ID == 1 {
+	if len(page.Results) != 4 || page.Results[0].ID == 1 || page.Results[1].ID == 1 || page.Results[2].ID == 1 {
 		t.Fatalf("results %+v", page.Results)
 	}
 	if res := do(t, c, "GET", srv.URL+"/api/mood/angry", ""); res.StatusCode != 404 {
@@ -181,7 +182,7 @@ func TestMoodKeywordsFallBackToGenres(t *testing.T) {
 	}
 	json.NewDecoder(res.Body).Decode(&page)
 	res.Body.Close()
-	if len(page.Results) != 4 {
+	if len(page.Results) != 5 {
 		t.Fatalf("results %+v", page.Results)
 	}
 	withKeywords, without := false, false
@@ -280,5 +281,22 @@ func TestAskingAgainRotatesThePicks(t *testing.T) {
 	first, second, third := names(), names(), names()
 	if strings.Join(first, ",") != "Fit,Seen,Meh" || strings.Join(second, ",") != "Kid" || strings.Join(third, ",") != "Fit,Seen,Meh" {
 		t.Fatalf("first %v second %v third %v", first, second, third)
+	}
+}
+
+// A score under five with votes behind it is a joke vote or a dud; Tonight
+// never offers one, however well it fits.
+func TestSuggestSkipsJunkScores(t *testing.T) {
+	srv, c, _ := setup(t)
+	do(t, c, "PUT", srv.URL+"/api/profile", `{"languages":["te"],"genres":[18,35],"kinds":["movie"],"moods":[],"time_per_day":"1h"}`)
+	for _, id := range []string{"1", "2", "3"} {
+		do(t, c, "PUT", srv.URL+"/api/watchlist/movie/"+id+"/watched", `{"watched":true}`)
+	}
+	res := do(t, c, "POST", srv.URL+"/api/suggest", `{"mood":"funny","time":"2h","company":"alone"}`)
+	var out suggest.Suggestion
+	json.NewDecoder(res.Body).Decode(&out)
+	res.Body.Close()
+	if len(out.Picks) != 1 || out.Picks[0].Title.Title != "Kid" {
+		t.Fatalf("picks %+v", out.Picks)
 	}
 }
