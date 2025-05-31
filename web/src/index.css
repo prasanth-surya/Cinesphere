@@ -2801,22 +2801,13 @@ label.inline {
   margin: 0 0 0.75rem;
 }
 
-.tonight-summary {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
-  margin: 0 0 1.25rem;
-}
-
-.tonight-summary .refresh {
-  margin-left: 0.25rem;
+.btn.refresh {
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
 }
 
-.tonight-summary .spin {
+.btn.refresh .spin {
   animation: turn 0.9s linear infinite;
 }
 
