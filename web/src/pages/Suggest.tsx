@@ -14,12 +14,11 @@ import { usePageTitle } from '../title'
 interface Suggestion {
   id: number
   asked_at: string
-  answers: { mood: string; time: string; company: string; min_rating?: number }
+  answers: { mood: string; company: string; min_rating?: number }
   picks: (Title & { why: string })[]
 }
 
 const moodLabels = (v: string) => label('moods', v)
-const timeLabels = (v: string) => (v === 'binge' ? 'All night' : label('time', v))
 const companyLabels: Record<string, string> = {
   alone: 'Just me',
   partner: 'With my partner',
@@ -38,11 +37,12 @@ export function Suggest() {
   const [answers, setAnswers] = useState<{ mood?: string; company?: string }>({})
   const [minRating, setMinRating] = useState(0)
   const art = useArt()
-  // How much time there is comes from the profile (set at onboarding),
-  // so the page only asks what changes night to night.
+  // The last answer stays on screen while a refresh is on its way, so
+  // the questions do not flash back in between.
+  const [result, setResult] = useState<Suggestion>()
   const ask = useMutation({
-    mutationFn: (a: typeof answers) =>
-      api.post<Suggestion>('/api/suggest', { ...a, time: profile.data?.time_per_day || '2h', min_rating: minRating || undefined }),
+    mutationFn: (a: typeof answers) => api.post<Suggestion>('/api/suggest', { ...a, min_rating: minRating || undefined }),
+    onSuccess: setResult,
   })
   const needsSetup = !!profile.data && !profile.data.onboarded_at
   useEffect(() => {
@@ -57,19 +57,19 @@ export function Suggest() {
   const q = questions.data
   const ready = answers.mood && answers.company
 
-  if (ask.data) {
-    const s = ask.data
+  if (result) {
+    const s = result
     return (
       <div>
         <h1>For tonight</h1>
         <p className="muted">
-          {moodLabels(s.answers.mood)}, {timeLabels(s.answers.time).toLowerCase()}, {companyLabels[s.answers.company]?.toLowerCase()}
+          {moodLabels(s.answers.mood)}, {companyLabels[s.answers.company]?.toLowerCase()}
           {s.answers.min_rating ? `, rated ${s.answers.min_rating.toFixed(1)} and up` : ''}.
         </p>
         {(s.picks ?? []).length === 0 ? (
           <p className="muted">Nothing fits that well tonight. Try a different mood.</p>
         ) : (
-          <div className="picks">
+          <div className={`picks ${ask.isPending ? 'dim' : ''}`}>
             {(s.picks ?? []).map((t) => (
               <div key={`${t.kind}-${t.id}`} className="pick">
                 <TitleCard title={t} />
@@ -86,7 +86,13 @@ export function Suggest() {
             </svg>
             {ask.isPending ? 'Looking…' : 'Refresh'}
           </button>
-          <button className="btn btn-ghost" onClick={() => ask.reset()}>
+          <button
+            className="btn btn-ghost"
+            onClick={() => {
+              ask.reset()
+              setResult(undefined)
+            }}
+          >
             Ask again
           </button>
           <Link className="btn btn-ghost" to="/discover">

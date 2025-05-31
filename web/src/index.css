@@ -567,7 +567,8 @@ textarea:focus {
   transition: opacity 0.15s;
 }
 
-.grid.dim {
+.grid.dim,
+.picks.dim {
   opacity: 0.6;
 }
 
