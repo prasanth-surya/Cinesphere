@@ -98,9 +98,9 @@ func (s *Service) browseMood(ctx context.Context, kind string, p tmdb.DiscoverPa
 
 type Answers struct {
 	Mood     string `json:"mood"`
-	Time     string `json:"time"`     // 30m, 1h, 2h, binge
-	Company  string `json:"company"`  // alone, partner, family, friends
-	Language string `json:"language"` // optional override, iso 639-1
+	Time     string `json:"time,omitempty"` // kept from older asks; no longer used
+	Company  string `json:"company"`        // alone, partner, family, friends
+	Language string `json:"language"`       // optional override, iso 639-1
 	// MinRating keeps only titles scored at least this on TMDB; 0 is any.
 	MinRating float64 `json:"min_rating,omitempty"`
 }
@@ -129,7 +129,7 @@ func New(db *pgxpool.Pool, a *auth.Service, c *catalog.Service, p *profile.Servi
 	return &Service{db: db, auth: a, catalog: c, profile: p, rand: rand.New(rand.NewSource(time.Now().UnixNano()))}
 }
 
-var ErrBadAnswers = errors.New("mood and time are required")
+var ErrBadAnswers = errors.New("a mood is required")
 
 // ByMood is "explore by mood": the mood's genres, the profile's languages
 // when signed in, popular first, nothing already watched or turned down.
@@ -177,7 +177,7 @@ func scoredOf(ts []tmdb.Title) []scored {
 
 func (s *Service) Suggest(ctx context.Context, userID int64, mode catalog.Mode, a Answers) (Suggestion, error) {
 	mood, ok := MoodByKey(a.Mood)
-	if !ok || !containsString(profile.TimeOptions, a.Time) {
+	if !ok {
 		return Suggestion{}, ErrBadAnswers
 	}
 	prof, err := s.profile.Get(ctx, userID)
@@ -185,14 +185,8 @@ func (s *Service) Suggest(ctx context.Context, userID int64, mode catalog.Mode, 
 		return Suggestion{}, err
 	}
 
-	// Short evenings get movies; a binge wants a series. In between, both.
+	// Movies and series both, unless the profile wants only one.
 	kinds := []string{"movie", "tv"}
-	switch a.Time {
-	case "30m", "2h":
-		kinds = []string{"movie"}
-	case "binge":
-		kinds = []string{"tv"}
-	}
 	if len(prof.Kinds) == 1 {
 		kinds = prof.Kinds
 	}

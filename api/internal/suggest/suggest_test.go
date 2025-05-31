@@ -124,8 +124,9 @@ func TestSuggestRefusesBadAnswers(t *testing.T) {
 	if res := do(t, c, "POST", srv.URL+"/api/suggest", `{"mood":"angry","time":"1h"}`); res.StatusCode != 400 {
 		t.Fatalf("bad mood: %d", res.StatusCode)
 	}
-	if res := do(t, c, "POST", srv.URL+"/api/suggest", `{"mood":"funny","time":"all night"}`); res.StatusCode != 400 {
-		t.Fatalf("bad time: %d", res.StatusCode)
+	// Time is no longer read, so an odd one is not an error.
+	if res := do(t, c, "POST", srv.URL+"/api/suggest", `{"mood":"funny","time":"all night"}`); res.StatusCode != 200 {
+		t.Fatalf("stray time: %d", res.StatusCode)
 	}
 }
 
@@ -298,5 +299,25 @@ func TestSuggestSkipsJunkScores(t *testing.T) {
 	res.Body.Close()
 	if len(out.Picks) != 1 || out.Picks[0].Title.Title != "Kid" {
 		t.Fatalf("picks %+v", out.Picks)
+	}
+}
+
+// Time is no longer asked: an ask without it is fine and looks at both
+// movies and series, with the profile's kinds still narrowing it.
+func TestSuggestNeedsNoTime(t *testing.T) {
+	srv, c, asked := setup(t)
+	do(t, c, "PUT", srv.URL+"/api/profile", `{"languages":["te"],"genres":[18],"kinds":["movie","tv"],"moods":[],"time_per_day":"1h"}`)
+	res := do(t, c, "POST", srv.URL+"/api/suggest", `{"mood":"funny","company":"alone"}`)
+	if res.StatusCode != 200 {
+		t.Fatalf("suggest without time: %d", res.StatusCode)
+	}
+	res.Body.Close()
+	movie, tv := false, false
+	for _, q := range *asked {
+		movie = movie || strings.HasPrefix(q, "/discover/movie?")
+		tv = tv || strings.HasPrefix(q, "/discover/tv?")
+	}
+	if !movie || !tv {
+		t.Fatalf("asked %v", *asked)
 	}
 }
