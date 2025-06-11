@@ -84,7 +84,7 @@ export function Suggest() {
               <path d="M21 12a9 9 0 1 1-2.6-6.4" />
               <path d="M21 3v6h-6" />
             </svg>
-            {ask.isPending ? 'Looking…' : 'Refresh'}
+            Refresh
           </button>
           <button
             className="btn btn-ghost"
