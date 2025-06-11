@@ -2907,6 +2907,15 @@ label.inline {
   width: 100%;
 }
 
+/* Everything in the rail that can be clicked says so. */
+.filter-rail select,
+.filter-rail label,
+.filter-rail input[type='checkbox'],
+.filter-rail .chip,
+.filter-rail button {
+  cursor: pointer;
+}
+
 .rail-check {
   padding: 0.2rem 0;
 }
@@ -3222,7 +3231,10 @@ label.inline {
   animation: rise 0.18s ease-out;
 }
 
+/* The field looks like every other field (the rail's selects included),
+   with the magnifier sitting inside it. */
 .palette-input {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 0.7rem;
@@ -3231,20 +3243,23 @@ label.inline {
   color: var(--muted);
 }
 
-.palette-input input {
-  flex: 1;
-  border: 0;
-  background: transparent;
-  padding: 0.2rem 0;
-  font-size: 1.05rem;
+.palette-input > svg {
+  position: absolute;
+  left: 1.75rem;
+  pointer-events: none;
 }
 
-.palette-input input:focus {
-  outline: none;
+.palette-input input {
+  flex: 1;
+  min-width: 0;
+  padding: 0.6rem 0.8rem 0.6rem 2.6rem;
+  font-size: 1rem;
+  background: var(--bg);
 }
 
 .palette-input .search-clear {
-  position: static;
+  position: absolute;
+  right: 4.4rem;
 }
 
 .palette-list {
