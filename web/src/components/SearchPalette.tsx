@@ -2,12 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { api, poster, year, type Title } from '../api'
+import { api, poster, year, type Page, type Title } from '../api'
 import { forgetSearch, recentSearches, rememberSearch, useSearchAll, type PersonHit } from '../search'
-
-interface HomePage {
-  rows: { key: string; titles: Title[] }[]
-}
 
 type Row = { kind: 'recent'; q: string } | { kind: 'title'; t: Title } | { kind: 'person'; p: PersonHit } | { kind: 'all'; q: string }
 
@@ -35,8 +31,21 @@ export function SearchPalette({ onClose }: { onClose: () => void }) {
     }
   }, [])
   const hits = useSearchAll(q, 5)
-  const home = useQuery({ queryKey: ['home'], queryFn: () => api.get<HomePage>('/api/home'), staleTime: 10 * 60 * 1000, enabled: !q })
-  const trending = home.data?.rows.find((r) => r.key === 'trending')?.titles.slice(0, 6) ?? []
+  // Suggestions come from the light popular list, not the whole home page.
+  const popular = useQuery({ queryKey: ['list', 'movie', 'popular', 1], queryFn: () => api.get<Page>('/api/lists/movie/popular'), staleTime: 10 * 60 * 1000, enabled: !q })
+  const trending = popular.data?.results.slice(0, 6) ?? []
+
+  // Placeholder rows while suggestions or results are on their way.
+  const loadingRows = (n: number) =>
+    Array.from({ length: n }, (_, i) => (
+      <div key={`loading-${i}`} className="palette-row palette-loading" aria-hidden="true">
+        <span className="palette-poster skeleton" />
+        <span className="palette-text">
+          <span className="skeleton line" style={{ width: `${55 - i * 8}%`, marginTop: 0 }} />
+          <span className="skeleton line" style={{ width: '28%' }} />
+        </span>
+      </div>
+    ))
 
   const rows = useMemo<Row[]>(() => {
     if (!q) return [...recent.map((r) => ({ kind: 'recent' as const, q: r })), ...trending.map((t) => ({ kind: 'title' as const, t }))]
@@ -174,11 +183,11 @@ export function SearchPalette({ onClose }: { onClose: () => void }) {
                   ),
                 ),
               )}
-              {section('Trending now', trending.map(titleRow))}
-              {recent.length === 0 && trending.length === 0 && <p className="muted palette-hint">Try a title, an actor or a director.</p>}
+              {popular.isPending ? section('Trending now', loadingRows(4)) : section('Trending now', trending.map(titleRow))}
+              {recent.length === 0 && trending.length === 0 && !popular.isPending && <p className="muted palette-hint">Try a title, an actor or a director.</p>}
             </>
           )}
-          {q && hits.isPending && <p className="muted palette-hint">Searching…</p>}
+          {q && hits.isPending && section('Searching…', loadingRows(4))}
           {q && hits.data && (
             <>
               {section('Movies', hits.data.movies.map(titleRow))}
