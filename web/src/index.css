@@ -3656,3 +3656,77 @@ textarea {
     height: 40px;
   }
 }
+
+/* Laptops and small screens: tighter tiles and cards, so a page like
+   Tonight or the mood page shows its answer without a long scroll. */
+@media (max-width: 1500px) {
+  .grid {
+    grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  }
+
+  .picks {
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  }
+
+  .tiles {
+    grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+    gap: 0.5rem;
+  }
+
+  .tiles.compact {
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  }
+
+  .tile-pick {
+    min-height: 84px;
+    padding: 0.6rem 0.7rem;
+  }
+
+  .tiles.compact .tile-pick {
+    padding: 0.55rem 0.7rem;
+  }
+
+  .mood-grid {
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    gap: 0.5rem;
+  }
+
+  .mood {
+    min-height: 92px;
+  }
+
+  .tonight .question {
+    margin-top: 0.9rem;
+  }
+
+  .tonight .question h2 {
+    font-size: 1rem;
+    margin-bottom: 0.5rem;
+  }
+
+  .tonight > h1 {
+    margin-bottom: 0.1rem;
+  }
+}
+
+@media (max-width: 1100px) {
+  .grid {
+    grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+  }
+
+  .tiles {
+    grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  }
+
+  .tile-pick {
+    min-height: 72px;
+  }
+
+  .mood-grid {
+    grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  }
+
+  .mood {
+    min-height: 80px;
+  }
+}
