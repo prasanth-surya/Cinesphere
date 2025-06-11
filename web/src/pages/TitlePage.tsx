@@ -94,7 +94,7 @@ export function TitlePage() {
             <Shelf
               kind={t.kind}
               id={t.id}
-              outOn={t.release_date && t.release_date > today() ? t.release_date : ''}
+              outOn={t.release_date && t.release_date > today() ? t.release_date : !t.release_date && unmade.has(extras.data?.status ?? '') ? 'tba' : ''}
               entry={watchlist.data?.find((e) => e.kind === t.kind && e.id === t.id)}
               onAdd={() => add.mutate({ kind: t.kind, id: t.id })}
               onRemove={() => remove.mutate({ kind: t.kind, id: t.id })}
@@ -119,6 +119,10 @@ const today = () => {
 }
 
 const longDate = (iso: string) => new Date(iso + 'T00:00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })
+
+// TMDB statuses for a title still being made; with no date, these say
+// it is not out.
+const unmade = new Set(['Rumored', 'Planned', 'In Production', 'Post Production'])
 
 function Shelf({
   kind,
@@ -160,7 +164,7 @@ function Shelf({
             {entry.watched_at ? 'Watched' : 'Mark watched'}
           </button>
         )}
-        {outOn ? <span className="coming">Out on {longDate(outOn)}</span> : <LogWatch kind={kind} id={id} />}
+        {outOn ? <span className="coming">{outOn === 'tba' ? 'Not out yet' : `Out on ${longDate(outOn)}`}</span> : <LogWatch kind={kind} id={id} />}
         {!outOn && <ReviewBox kind={kind} id={id} />}
         <AddToCollection kind={kind} id={id} />
       </div>

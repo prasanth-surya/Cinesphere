@@ -52,7 +52,7 @@ func setup(t *testing.T) (*httptest.Server, *http.Client, *[]string) {
 			  {"id":2,"title":"Fit","original_language":"te","genre_ids":[35,18],"vote_average":7,"vote_count":500},
 			  {"id":3,"title":"Meh","original_language":"en","genre_ids":[16],"vote_average":6,"vote_count":50},
 			  {"id":4,"title":"Kid","original_language":"en","genre_ids":[16],"vote_average":5,"vote_count":50},
-			  {"id":5,"title":"Junk","original_language":"te","genre_ids":[35,18],"vote_average":0.8,"vote_count":60}]}`))
+			  {"id":9705,"title":"Junk","original_language":"te","genre_ids":[35,18],"vote_average":0.8,"vote_count":60}]}`))
 		case "/movie/4/release_dates":
 			w.Write([]byte(`{"results":[{"iso_3166_1":"IN","release_dates":[{"certification":"U"}]}]}`))
 		case "/movie/1":

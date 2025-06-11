@@ -39,6 +39,8 @@ func setup(t *testing.T) (*httptest.Server, *http.Client) {
 			w.Write([]byte(`{"id":7,"title":"Soon","poster_path":"/x.jpg","genres":[],"release_date":"2099-01-01"}`))
 		case "/movie/5":
 			w.Write([]byte(`{"id":5,"title":"Film","genres":[]}`))
+		case "/movie/8":
+			w.Write([]byte(`{"id":8,"title":"Someday","poster_path":"/x.jpg","genres":[],"release_date":"","status":"Post Production"}`))
 		case "/tv/7":
 			w.Write([]byte(`{"id":7,"name":"Show","genres":[]}`))
 		default:
@@ -178,4 +180,11 @@ func TestUnreleasedTitlesCannotBeLoggedOrReviewed(t *testing.T) {
 		t.Fatalf("review: %d", res.StatusCode)
 	}
 	res.Body.Close()
+	// No date at all, but TMDB says it is still being made.
+	res = do(t, c, "POST", srv.URL+"/api/diary", `{"kind":"movie","tmdb_id":8,"watched_on":"","note":""}`)
+	json.NewDecoder(res.Body).Decode(&e)
+	res.Body.Close()
+	if res.StatusCode != 409 || e.Error != "Someday is not out yet" {
+		t.Fatalf("undated, in post production: %d %q", res.StatusCode, e.Error)
+	}
 }
