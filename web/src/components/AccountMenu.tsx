@@ -47,7 +47,6 @@ export function AccountMenu({ user }: { user: User }) {
             <span className="muted small">{user.email}</span>
           </div>
           {me.data?.username ? item(`/u/${me.data.username}`, 'My profile', icons.person) : item('/settings#public', 'Set up a public profile', icons.person)}
-          {item('/diary', 'Diary', icons.diary)}
           {/* Collections, taste profile, social and notifications are kept off the menu for now; the pages still work by URL. */}
           {item('/settings', 'Settings', icons.settings)}
           <button

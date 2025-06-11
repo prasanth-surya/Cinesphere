@@ -29,17 +29,19 @@ export function App() {
   return (
     <div className="shell">
       <header className="topbar">
-        <Link to="/" className="brand">
-          <Logo size={26} />
-          Cinesphere
-        </Link>
-        <nav className="nav">
-          <NavLink to="/" end>
-            Home
-          </NavLink>
-          <NavLink to="/discover">Discover</NavLink>
-          {user && <NavLink to="/watchlist">Watchlist</NavLink>}
-        </nav>
+        <div className="topbar-left">
+          <Link to="/" className="brand">
+            <Logo size={26} />
+            Cinesphere
+          </Link>
+          <nav className="nav">
+            <NavLink to="/" end>
+              Home
+            </NavLink>
+            <NavLink to="/discover">Discover</NavLink>
+            {user && <NavLink to="/watchlist">Watchlist</NavLink>}
+          </nav>
+        </div>
         <button className="topbar-search" onClick={() => setSearching(true)} aria-label="Search" aria-haspopup="dialog">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
             <circle cx="11" cy="11" r="7" />

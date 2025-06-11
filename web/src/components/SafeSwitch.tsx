@@ -49,7 +49,7 @@ export function SafeDialog({ onClose }: { onClose: () => void }) {
     )
   }
   const option = (value: SafeLevel, title: string, text: string) => (
-    <button key={value} className={`safe-option ${pending === value ? 'on' : ''}`} role="radio" aria-checked={pending === value} aria-label={`${title}. ${text}`} title={text} onClick={() => setPending(value)}>
+    <button key={value} className={`safe-option ${pending === value ? 'on' : ''}`} role="radio" aria-checked={pending === value} aria-label={`${title}. ${text}`} onClick={() => setPending(value)}>
       <span className="safe-option-mark" aria-hidden="true">
         <Shield level={value} size={18} />
       </span>
