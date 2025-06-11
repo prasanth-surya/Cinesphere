@@ -321,3 +321,38 @@ func TestSuggestNeedsNoTime(t *testing.T) {
 		t.Fatalf("asked %v", *asked)
 	}
 }
+
+// Kids mode has no scary, dark or weird: the questions leave them out,
+// the mood page refuses them, and an ask for one is a bad answer.
+func TestKidsModeHidesGrownUpMoods(t *testing.T) {
+	srv, c, _ := setup(t)
+	u, _ := url.Parse(srv.URL)
+	c.Jar.SetCookies(u, []*http.Cookie{{Name: "cs_safe", Value: "kids"}})
+	res := do(t, c, "GET", srv.URL+"/api/suggest/questions", "")
+	var q struct {
+		Moods   []string `json:"moods"`
+		Company []string `json:"company"`
+	}
+	json.NewDecoder(res.Body).Decode(&q)
+	res.Body.Close()
+	for _, m := range q.Moods {
+		if m == "scary" || m == "dark" || m == "weird" {
+			t.Fatalf("kids questions offer %q: %v", m, q.Moods)
+		}
+	}
+	if strings.Join(q.Company, ",") != "alone,family,friends" {
+		t.Fatalf("kids company: %v", q.Company)
+	}
+	if len(q.Moods) < 10 {
+		t.Fatalf("too few moods left: %v", q.Moods)
+	}
+	if res := do(t, c, "GET", srv.URL+"/api/mood/scary", ""); res.StatusCode != 404 {
+		t.Fatalf("scary in kids mode: %d", res.StatusCode)
+	}
+	if res := do(t, c, "POST", srv.URL+"/api/suggest", `{"mood":"dark","company":"family"}`); res.StatusCode != 400 {
+		t.Fatalf("dark ask in kids mode: %d", res.StatusCode)
+	}
+	if res := do(t, c, "GET", srv.URL+"/api/mood/funny", ""); res.StatusCode != 200 {
+		t.Fatalf("funny in kids mode: %d", res.StatusCode)
+	}
+}

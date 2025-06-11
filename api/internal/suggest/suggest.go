@@ -30,6 +30,7 @@ type Mood struct {
 	Genres   []int
 	Keywords []string // TMDB keyword names, any of them
 	YearTo   int      // only titles from before this year, when set
+	GrownUp  bool     // not offered in kids mode
 }
 
 // MoodList is every mood a person can pick, in the order shown. Movies
@@ -40,15 +41,15 @@ var MoodList = []Mood{
 	{Key: "funny", Genres: []int{35, 16}},
 	{Key: "thrilling", Genres: []int{53, 28, 80, 9648, 10759}},
 	{Key: "action", Genres: []int{28, 12, 10759}},
-	{Key: "scary", Genres: []int{27, 53, 9648}},
-	{Key: "dark", Genres: []int{80, 53, 18}, Keywords: []string{"neo-noir", "gangster", "serial killer", "revenge", "dystopia"}},
+	{Key: "scary", Genres: []int{27, 53, 9648}, GrownUp: true},
+	{Key: "dark", Genres: []int{80, 53, 18}, Keywords: []string{"neo-noir", "gangster", "serial killer", "revenge", "dystopia"}, GrownUp: true},
 	{Key: "mysterious", Genres: []int{9648, 80, 53}, Keywords: []string{"whodunit", "detective", "conspiracy", "missing person"}},
 	{Key: "emotional", Genres: []int{18, 10749}},
 	{Key: "romantic", Genres: []int{10749, 35}},
 	{Key: "thoughtful", Genres: []int{18, 36, 99, 878, 10765}},
 	{Key: "inspiring", Genres: []int{18, 36, 10751}, Keywords: []string{"based on true story", "underdog", "inspirational", "sports", "perseverance"}},
 	{Key: "adventurous", Genres: []int{12, 14, 10759, 10765}},
-	{Key: "weird", Genres: []int{35, 14, 878, 10765, 27}, Keywords: []string{"surreal", "surrealism", "dark comedy", "absurd", "satire", "cult film"}},
+	{Key: "weird", Genres: []int{35, 14, 878, 10765, 27}, Keywords: []string{"surreal", "surrealism", "dark comedy", "absurd", "satire", "cult film"}, GrownUp: true},
 	{Key: "nostalgic", Genres: []int{18, 35, 28, 10749, 12}, YearTo: 1999},
 }
 
@@ -74,6 +75,27 @@ func MoodByKey(key string) (Mood, bool) {
 		}
 	}
 	return Mood{}, false
+}
+
+// MoodsFor lists the moods a catalogue mode offers: kids mode leaves out
+// the grown-up ones.
+func MoodsFor(mode catalog.Mode) []string {
+	out := []string{}
+	for _, m := range MoodList {
+		if mode == catalog.KidsOnly && m.GrownUp {
+			continue
+		}
+		out = append(out, m.Key)
+	}
+	return out
+}
+
+// CompanyFor lists who might be watching; kids mode has no partner.
+func CompanyFor(mode catalog.Mode) []string {
+	if mode == catalog.KidsOnly {
+		return []string{"alone", "family", "friends"}
+	}
+	return []string{"alone", "partner", "family", "friends"}
 }
 
 // moodParams is the discover query for a mood, keywords included.
@@ -133,9 +155,9 @@ var ErrBadAnswers = errors.New("a mood is required")
 
 // ByMood is "explore by mood": the mood's genres, the profile's languages
 // when signed in, popular first, nothing already watched or turned down.
-func (s *Service) ByMood(ctx context.Context, userID int64, mood, kind string, page int) (tmdb.Page, error) {
+func (s *Service) ByMood(ctx context.Context, userID int64, mode catalog.Mode, mood, kind string, page int) (tmdb.Page, error) {
 	m, ok := MoodByKey(mood)
-	if !ok || !catalog.ValidKind(kind) {
+	if !ok || !catalog.ValidKind(kind) || (mode == catalog.KidsOnly && m.GrownUp) {
 		return tmdb.Page{}, ErrBadAnswers
 	}
 	prof := profile.Profile{}
@@ -177,7 +199,7 @@ func scoredOf(ts []tmdb.Title) []scored {
 
 func (s *Service) Suggest(ctx context.Context, userID int64, mode catalog.Mode, a Answers) (Suggestion, error) {
 	mood, ok := MoodByKey(a.Mood)
-	if !ok {
+	if !ok || (mode == catalog.KidsOnly && mood.GrownUp) {
 		return Suggestion{}, ErrBadAnswers
 	}
 	prof, err := s.profile.Get(ctx, userID)
@@ -451,7 +473,7 @@ func (s *Service) handleMood(w http.ResponseWriter, r *http.Request) {
 	}
 	key := "mood:" + r.PathValue("mood") + ":" + kind + ":" + strconv.FormatInt(userID, 10)
 	out, err := s.catalog.Paged(r.Context(), catalog.Level(r), key, page, func(n int) (tmdb.Page, error) {
-		return s.ByMood(r.Context(), userID, r.PathValue("mood"), kind, n)
+		return s.ByMood(r.Context(), userID, catalog.Level(r), r.PathValue("mood"), kind, n)
 	})
 	if errors.Is(err, ErrBadAnswers) {
 		httpx.Error(w, http.StatusNotFound, "no such mood")
@@ -492,9 +514,10 @@ func (s *Service) handleHistory(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Service) handleQuestions(w http.ResponseWriter, r *http.Request) {
+	mode := catalog.Level(r)
 	httpx.JSON(w, http.StatusOK, map[string]any{
-		"moods":   profile.Moods,
+		"moods":   MoodsFor(mode),
 		"time":    profile.TimeOptions,
-		"company": []string{"alone", "partner", "family", "friends"},
+		"company": CompanyFor(mode),
 	})
 }
