@@ -77,7 +77,7 @@ export function Mood() {
                   Surprise me
                 </button>
                 <Link className="btn btn-ghost" to="/suggest">
-                  Answer three questions
+                  Let Tonight pick
                 </Link>
               </div>
             </div>
