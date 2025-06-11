@@ -15,7 +15,7 @@ export function SafeSwitch() {
   return (
     <>
       <button className={`safe-icon ${level !== 'off' ? 'on' : ''}`} aria-label={`Safe mode is ${names[level]}`} aria-pressed={level !== 'off'} onClick={() => setOpen(true)}>
-        <Shield level={level} size={20} />
+        <Shield level={level} size={26} />
       </button>
       {open && <SafeDialog onClose={() => setOpen(false)} />}
     </>
