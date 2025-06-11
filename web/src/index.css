@@ -58,7 +58,8 @@ h2 {
 }
 
 .topbar {
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr minmax(240px, 340px) 1fr;
   align-items: center;
   gap: 1.5rem;
   padding: 0.75rem 1.5rem;
@@ -240,11 +241,19 @@ h2 {
   align-items: center;
   gap: 0.75rem;
   flex-shrink: 0;
+  justify-self: end;
+}
+
+.topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+  min-width: 0;
 }
 
 .topbar-search {
-  margin-left: auto;
-  flex: 0 1 260px;
+  width: 100%;
+  justify-self: center;
 }
 
 button.topbar-search {
@@ -322,15 +331,19 @@ kbd {
 
 @media (max-width: 640px) {
   .topbar {
+    display: flex;
     flex-wrap: wrap;
     gap: 0.5rem 1rem;
     padding: 0.6rem 1rem;
   }
 
+  .topbar-left {
+    gap: 0.75rem;
+  }
+
   .topbar-search {
     order: 2;
     flex: 1 1 100%;
-    margin-left: 0;
   }
 
   .account {
@@ -2713,9 +2726,9 @@ label.inline {
   width: 36px;
   height: 36px;
   border-radius: 50%;
-  border: 1px solid var(--line);
+  border: 2px solid var(--accent-light);
   background: var(--accent-soft);
-  color: var(--text);
+  color: var(--accent-light);
   font: inherit;
   font-weight: 700;
   cursor: pointer;
@@ -2726,7 +2739,8 @@ label.inline {
 
 .avatar-button:hover,
 .avatar-button.open {
-  border-color: var(--gold);
+  background: var(--accent);
+  color: var(--accent-ink);
 }
 
 .menu {
@@ -3026,6 +3040,48 @@ label.inline {
   margin: 0;
 }
 
+.loading-veil .loading {
+  min-height: 0;
+}
+
+/* The bar's shield: plain until a mode is on. */
+.safe-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  transition: color 0.15s, background 0.15s;
+}
+
+.safe-icon:hover {
+  color: var(--text);
+  background: var(--bg-hover);
+}
+
+.safe-icon.on {
+  color: var(--gold);
+  background: var(--accent-soft);
+}
+
+.menu-state {
+  margin-left: auto;
+  font-size: 0.75rem;
+  color: var(--muted);
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+}
+
+.menu-state.on {
+  color: var(--gold);
+  border-color: var(--gold);
+}
+
 .safe-options {
   display: flex;
   flex-direction: column;
@@ -3098,14 +3154,14 @@ label.inline {
   position: absolute;
   right: -8px;
   bottom: calc(100% + 10px);
-  width: 260px;
-  padding: 0.55rem 0.7rem;
-  border-radius: 10px;
+  width: 220px;
+  padding: 0.45rem 0.6rem;
+  border-radius: 8px;
   background: var(--bg-raised);
   border: 1px solid var(--line);
   box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
-  color: var(--text);
-  font-size: 0.8rem;
+  color: var(--muted);
+  font-size: 0.74rem;
   font-weight: 400;
   line-height: 1.4;
   text-align: left;
