@@ -2832,6 +2832,21 @@ label.inline {
   }
 }
 
+.tonight-picks {
+  margin-top: 1.5rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--line);
+  scroll-margin-top: 80px;
+}
+
+.tonight-picks .browse-head {
+  flex-wrap: wrap;
+}
+
+.tonight-picks .refresh {
+  margin-left: auto;
+}
+
 .tonight-actions {
   position: sticky;
   bottom: 0;

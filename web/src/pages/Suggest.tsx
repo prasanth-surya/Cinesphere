@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { Link, Navigate } from 'react-router-dom'
+import { Navigate } from 'react-router-dom'
 import { api, type Title } from '../api'
 import { useUser } from '../auth'
 import { TitleCard } from '../components/TitleCard'
@@ -40,6 +40,10 @@ export function Suggest() {
   // The last answer stays on screen while a refresh is on its way, so
   // the questions do not flash back in between.
   const [result, setResult] = useState<Suggestion>()
+  const picksRef = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (result) picksRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }, [result])
   const ask = useMutation({
     mutationFn: (a: typeof answers) => api.post<Suggestion>('/api/suggest', { ...a, min_rating: minRating || undefined }),
     onSuccess: setResult,
@@ -56,52 +60,6 @@ export function Suggest() {
 
   const q = questions.data
   const ready = answers.mood && answers.company
-
-  if (result) {
-    const s = result
-    return (
-      <div>
-        <h1>For tonight</h1>
-        <p className="muted">
-          {moodLabels(s.answers.mood)}, {companyLabels[s.answers.company]?.toLowerCase()}
-          {s.answers.min_rating ? `, rated ${s.answers.min_rating.toFixed(1)} and up` : ''}.
-        </p>
-        {(s.picks ?? []).length === 0 ? (
-          <p className="muted">Nothing fits that well tonight. Try a different mood.</p>
-        ) : (
-          <div className={`picks ${ask.isPending ? 'dim' : ''}`}>
-            {(s.picks ?? []).map((t) => (
-              <div key={`${t.kind}-${t.id}`} className="pick">
-                <TitleCard title={t} />
-                <p className="muted small">{t.why}</p>
-              </div>
-            ))}
-          </div>
-        )}
-        <div className="onboarding-actions">
-          <button className="btn refresh" onClick={() => ask.mutate(answers)} disabled={ask.isPending}>
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={ask.isPending ? 'spin' : ''}>
-              <path d="M21 12a9 9 0 1 1-2.6-6.4" />
-              <path d="M21 3v6h-6" />
-            </svg>
-            Refresh
-          </button>
-          <button
-            className="btn btn-ghost"
-            onClick={() => {
-              ask.reset()
-              setResult(undefined)
-            }}
-          >
-            Ask again
-          </button>
-          <Link className="btn btn-ghost" to="/discover">
-            Browse instead
-          </Link>
-        </div>
-      </div>
-    )
-  }
 
   const pick = (key: 'mood' | 'company') => (v: string[]) => setAnswers({ ...answers, [key]: v[0] })
   const companyTiles = q.company.map((c) => ({ key: c, label: companyLabels[c] ?? c }))
@@ -135,9 +93,44 @@ export function Suggest() {
       <div className="tonight-actions">
         <span className="muted small">{ready ? 'Ready when you are.' : 'Pick a mood and who is watching.'}</span>
         <button className="btn" disabled={!ready || ask.isPending} onClick={() => ask.mutate(answers)}>
-          {ask.isPending ? 'Looking…' : 'Suggest'}
+          {result ? 'Suggest again' : 'Suggest'}
         </button>
       </div>
+      {/* The picks land under the questions, like the mood page's list. */}
+      {ask.isPending && !result && <Loading compact label="Finding something for tonight" />}
+      {result && (
+        <section className="tonight-picks" ref={picksRef} aria-live="polite">
+          <div className="browse-head">
+            <h2 style={{ margin: 0 }}>For tonight</h2>
+            <p className="muted" style={{ margin: 0 }}>
+              {moodLabels(result.answers.mood)}, {companyLabels[result.answers.company]?.toLowerCase()}
+              {result.answers.min_rating ? `, rated ${result.answers.min_rating.toFixed(1)} and up` : ''}.
+            </p>
+            <button className="btn btn-ghost small refresh" onClick={() => ask.mutate(answers)} disabled={ask.isPending}>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={ask.isPending ? 'spin' : ''}>
+                <path d="M21 12a9 9 0 1 1-2.6-6.4" />
+                <path d="M21 3v6h-6" />
+              </svg>
+              Refresh
+            </button>
+          </div>
+          {(result.picks ?? []).length === 0 ? (
+            <div className="empty">
+              <h2>Nothing fits that well tonight</h2>
+              <p className="muted">Try another mood, or a lower rating.</p>
+            </div>
+          ) : (
+            <div className={`picks ${ask.isPending ? 'dim' : ''}`}>
+              {(result.picks ?? []).map((t) => (
+                <div key={`${t.kind}-${t.id}`} className="pick">
+                  <TitleCard title={t} />
+                  <p className="muted small">{t.why}</p>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
     </div>
   )
 }
