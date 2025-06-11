@@ -719,11 +719,13 @@ textarea:focus {
   color: var(--line);
   cursor: pointer;
   padding: 0.1rem;
-  transition: color 0.12s, transform 0.12s, filter 0.2s;
+  transition: color 0.12s, filter 0.2s;
 }
 
+/* Hover lights a star up; it does not grow, so nothing shifts when the
+   twinkle ends under the pointer. */
 .star:hover {
-  transform: scale(1.15);
+  color: var(--star);
 }
 
 .star.on {
@@ -732,7 +734,7 @@ textarea:focus {
 }
 
 .star.twinkle {
-  animation: twinkle 0.6s ease-out both;
+  animation: twinkle 0.55s ease-out;
 }
 
 .star .sparkle {
@@ -779,8 +781,8 @@ textarea:focus {
     filter: drop-shadow(0 0 2px rgba(244, 198, 99, 0.4));
   }
   40% {
-    transform: scale(1.35) rotate(-8deg);
-    filter: drop-shadow(0 0 14px rgba(244, 198, 99, 1)) brightness(1.4);
+    transform: scale(1.22) rotate(-6deg);
+    filter: drop-shadow(0 0 12px rgba(244, 198, 99, 1)) brightness(1.35);
   }
   100% {
     transform: scale(1);
