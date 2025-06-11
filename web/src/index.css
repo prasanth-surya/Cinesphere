@@ -3049,7 +3049,7 @@ label.inline {
 }
 
 .safe-option:hover {
-  border-color: var(--accent);
+  background: var(--bg-hover);
 }
 
 .safe-option.on {
@@ -3075,6 +3075,51 @@ label.inline {
 
 .safe-option .safe-toggle-text {
   flex: 1;
+}
+
+/* A small "i" that explains the option on hover. */
+.info {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  color: var(--muted);
+  flex-shrink: 0;
+}
+
+.info:hover {
+  color: var(--text);
+}
+
+.info::after {
+  content: attr(data-tip);
+  position: absolute;
+  right: -8px;
+  bottom: calc(100% + 10px);
+  width: 260px;
+  padding: 0.55rem 0.7rem;
+  border-radius: 10px;
+  background: var(--bg-raised);
+  border: 1px solid var(--line);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+  color: var(--text);
+  font-size: 0.8rem;
+  font-weight: 400;
+  line-height: 1.4;
+  text-align: left;
+  white-space: normal;
+  opacity: 0;
+  transform: translateY(4px);
+  pointer-events: none;
+  transition: opacity 0.15s, transform 0.15s;
+  z-index: 5;
+}
+
+.info:hover::after {
+  opacity: 1;
+  transform: translateY(0);
 }
 
 /* Search palette */

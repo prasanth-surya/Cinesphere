@@ -49,13 +49,18 @@ export function SafeDialog({ onClose }: { onClose: () => void }) {
     )
   }
   const option = (value: SafeLevel, title: string, text: string) => (
-    <button key={value} className={`safe-option ${pending === value ? 'on' : ''}`} role="radio" aria-checked={pending === value} onClick={() => setPending(value)}>
+    <button key={value} className={`safe-option ${pending === value ? 'on' : ''}`} role="radio" aria-checked={pending === value} aria-label={`${title}. ${text}`} title={text} onClick={() => setPending(value)}>
       <span className="safe-option-mark" aria-hidden="true">
         <Shield level={value} size={18} />
       </span>
       <span className="safe-toggle-text">
         <span className="safe-toggle-label">{title}</span>
-        <span className="muted small">{text}</span>
+      </span>
+      <span className="info" data-tip={text} aria-hidden="true">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+          <circle cx="12" cy="12" r="9" />
+          <path d="M12 11v5M12 8h.01" />
+        </svg>
       </span>
       <span className="pick-check" aria-hidden="true">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
