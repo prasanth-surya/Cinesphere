@@ -67,13 +67,8 @@ export function SafeDialog({ onClose }: { onClose: () => void }) {
   return (
     <Modal title="Safe mode" onClose={onClose}>
       <div className="safe-hero">
-        <span className={`safe-shield ${pending !== 'off' ? 'on' : ''}`}>
-          <Shield level={pending} size={34} />
-        </span>
-        <div>
-          <h3>Choose what the catalogue shows</h3>
-          <p className="muted">Applies everywhere, signed in or not, until you change it.</p>
-        </div>
+        <h3>Choose what the catalogue shows</h3>
+        <p className="muted">Applies everywhere, signed in or not, until you change it.</p>
       </div>
       <div className="safe-options" role="radiogroup" aria-label="Safe mode level">
         {option('off', 'Everything', 'All titles TMDB has, as rated.')}
