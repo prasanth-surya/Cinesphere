@@ -6,6 +6,7 @@ import { useUser } from '../auth'
 import { TitleCard } from '../components/TitleCard'
 import { Tiles } from '../components/Tiles'
 import { useArt } from '../art'
+import { useSafeMode } from '../safe'
 import { openOnboarding } from '../onboarding'
 import { label, useProfile } from '../profile'
 import { Loading } from '../components/Loading'
@@ -30,8 +31,9 @@ export function Suggest() {
   usePageTitle('Tonight')
   const { data: user, isPending } = useUser()
   const profile = useProfile(!!user)
+  const [level] = useSafeMode()
   const questions = useQuery({
-    queryKey: ['suggest-questions'],
+    queryKey: ['suggest-questions', level],
     queryFn: () => api.get<{ moods: string[]; time: string[]; company: string[] }>('/api/suggest/questions'),
   })
   const [answers, setAnswers] = useState<{ mood?: string; company?: string }>({})

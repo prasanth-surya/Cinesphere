@@ -34,3 +34,6 @@ export const kidRated = (cert: string) => ['U', 'U/A 7+', 'UA 7+', 'G', 'PG', 'T
 
 // Whether a title with this certificate is hidden at the given level.
 export const hiddenAt = (level: SafeLevel, cert: string) => (level === 'kids' ? !kidRated(cert) : level === 'safe' ? adultRated(cert) : false)
+
+// Moods kids mode does not offer; the API refuses them too.
+export const grownUpMoods = new Set(['scary', 'dark', 'weird'])

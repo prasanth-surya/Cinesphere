@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Link, useSearchParams } from 'react-router-dom'
 import { api, poster, type Page } from '../api'
 import { useArt } from '../art'
+import { grownUpMoods, useSafeMode } from '../safe'
 import { TitleCard } from '../components/TitleCard'
 import { SkeletonGrid } from '../components/Skeleton'
 import { Loading } from '../components/Loading'
@@ -9,7 +10,7 @@ import { label } from '../profile'
 import { usePageTitle } from '../title'
 import { FilmIcon, TvIcon } from '../components/Icons'
 
-const moods = ['light', 'funny', 'thrilling', 'action', 'scary', 'dark', 'mysterious', 'emotional', 'romantic', 'thoughtful', 'inspiring', 'adventurous', 'weird', 'nostalgic']
+const allMoods = ['light', 'funny', 'thrilling', 'action', 'scary', 'dark', 'mysterious', 'emotional', 'romantic', 'thoughtful', 'inspiring', 'adventurous', 'weird', 'nostalgic']
 const blurb: Record<string, string> = {
   light: 'Easy to watch, nothing heavy.',
   funny: 'Laughs, mostly.',
@@ -30,6 +31,9 @@ const blurb: Record<string, string> = {
 export function Mood() {
   usePageTitle('By mood')
   const [sp, setSp] = useSearchParams()
+  const [level] = useSafeMode()
+  // Kids mode has no scary, dark or weird.
+  const moods = level === 'kids' ? allMoods.filter((m) => !grownUpMoods.has(m)) : allMoods
   const mood = moods.includes(sp.get('mood') ?? '') ? sp.get('mood')! : ''
   const kind = sp.get('kind') === 'tv' ? 'tv' : 'movie'
   const page = Number(sp.get('page') ?? 1)
