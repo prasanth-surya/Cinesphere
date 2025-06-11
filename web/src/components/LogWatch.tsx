@@ -13,9 +13,11 @@ export function LogWatch({ kind, id, onDone }: { kind: string; id: number; onDon
   const [note, setNote] = useState('')
   return (
     <>
-      <button className="btn" onClick={() => setOpen(true)}>
+      {/* A quiet button like its neighbours: a filled one with a tick read as "already watched". */}
+      <button className="btn btn-ghost" onClick={() => setOpen(true)}>
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M20 6L9 17l-5-5" />
+          <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z" />
+          <circle cx="12" cy="12" r="3" />
         </svg>
         I watched this
       </button>
